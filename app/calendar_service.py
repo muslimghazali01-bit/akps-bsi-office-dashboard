@@ -119,20 +119,30 @@ def parse_ics_content(raw_text: str, feed_url: str) -> List[Dict[str, Any]]:
 
     events: List[Dict[str, Any]] = []
     in_event = False
+    in_alarm = False
     cur: Dict[str, Any] = {}
 
     for line in lines:
         if line == "BEGIN:VEVENT":
             in_event = True
+            in_alarm = False
             cur = {}
+            continue
+        if line == "BEGIN:VALARM":
+            in_alarm = True
+            continue
+        if line == "END:VALARM":
+            in_alarm = False
             continue
         if line == "END:VEVENT":
             in_event = False
-            if cur.get("title") and cur.get("start_date"):
+            in_alarm = False
+            if cur.get("status") != "CANCELLED" and cur.get("title") and cur.get("start_date"):
                 if not cur.get("end_date"):
                     cur["end_date"] = cur["start_date"]
                 # Keep events relevant to display window
                 rrule = cur.pop("rrule", "")
+                cur.pop("status", None)
                 if rrule:
                     expanded = _expand_simple_rrule(cur, rrule, window_start, window_end)
                     events.extend(expanded)
@@ -143,7 +153,7 @@ def parse_ics_content(raw_text: str, feed_url: str) -> List[Dict[str, Any]]:
                         events.append(cur)
             cur = {}
             continue
-        if not in_event or ":" not in line:
+        if not in_event or in_alarm or ":" not in line:
             continue
 
         key_part, val = line.split(":", 1)
@@ -155,6 +165,8 @@ def parse_ics_content(raw_text: str, feed_url: str) -> List[Dict[str, Any]]:
 
         if prop == "UID":
             cur["uid"] = val.strip()
+        elif prop == "STATUS":
+            cur["status"] = val.strip().upper()
         elif prop == "SUMMARY":
             cur["title"] = _unescape_ical(val)
         elif prop == "LOCATION":

@@ -280,14 +280,14 @@ async def _background_worker() -> None:
             if changed > 0:
                 broker.broadcast("attendance_updated", {"auto_reset": True})
 
-            # 2. Periodic Google Calendar iCal sync every 15 minutes
+            # 2. Periodic Google Calendar iCal sync every 5 minutes
             loop_time = asyncio.get_event_loop().time()
-            if loop_time - last_ical_run >= 900:
+            if loop_time - last_ical_run >= 300:
                 last_ical_run = loop_time
                 urls = get_setting("google_ical_urls", "").strip()
                 if urls:
                     res = await asyncio.to_thread(sync_google_ical_feeds)
-                    if res["synced"] > 0:
+                    if not res["errors"]:
                         broker.broadcast("calendar_updated", {"synced": res["synced"]})
 
             # 3. Optional Azan auto-mute check (on prayer entry minute)

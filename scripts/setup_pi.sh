@@ -65,23 +65,25 @@ sudo systemctl restart akps-dashboard.service
 echo "[5/6] Menyediakan Mod Kiosk Skrin Penuh automatik (Wayland labwc & X11)..."
 chmod +x "${PROJECT_DIR}/scripts/kiosk.sh"
 
-# Always create ~/.config/labwc/autostart for Raspberry Pi OS Bookworm/Trixie (Wayland)
-mkdir -p "${HOME}/.config/labwc"
-LABWC_AUTOSTART="${HOME}/.config/labwc/autostart"
-touch "${LABWC_AUTOSTART}"
-sed -i '/akps-bsi-office-dashboard\/scripts\/kiosk\.sh/d' "${LABWC_AUTOSTART}" || true
-echo "/bin/bash ${PROJECT_DIR}/scripts/kiosk.sh >> ${HOME}/akps-kiosk.log 2>&1 &" >> "${LABWC_AUTOSTART}"
-
-# Also write XDG autostart .desktop fallback for X11 sessions
+# Register single autostart hook matching the active Raspberry Pi OS compositor
 AUTOSTART_DIR="${HOME}/.config/autostart"
-mkdir -p "${AUTOSTART_DIR}"
-cat > "${AUTOSTART_DIR}/akps-kiosk.desktop" <<EOF
+if command -v labwc >/dev/null 2>&1; then
+  mkdir -p "${HOME}/.config/labwc"
+  LABWC_AUTOSTART="${HOME}/.config/labwc/autostart"
+  touch "${LABWC_AUTOSTART}"
+  sed -i '/akps-bsi-office-dashboard\/scripts\/kiosk\.sh/d' "${LABWC_AUTOSTART}" || true
+  echo "/bin/bash ${PROJECT_DIR}/scripts/kiosk.sh >> ${HOME}/akps-kiosk.log 2>&1 &" >> "${LABWC_AUTOSTART}"
+  rm -f "${AUTOSTART_DIR}/akps-kiosk.desktop" || true
+else
+  mkdir -p "${AUTOSTART_DIR}"
+  cat > "${AUTOSTART_DIR}/akps-kiosk.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=AKPS BSI Office Dashboard Kiosk
 Exec=${PROJECT_DIR}/scripts/kiosk.sh
 X-GNOME-Autostart-enabled=true
 EOF
+fi
 
 # Disable screen blanking via raspi-config non-interactive helper if available
 if command -v raspi-config >/dev/null 2>&1; then

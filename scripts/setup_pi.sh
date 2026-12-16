@@ -57,25 +57,31 @@ sudo systemctl daemon-reload
 sudo systemctl enable akps-dashboard.service
 sudo systemctl restart akps-dashboard.service
 
-echo "[5/6] Menyediakan Mod Kiosk Skrin Penuh automatik di TV..."
+echo "[5/6] Menyediakan Mod Kiosk Skrin Penuh automatik (Wayland labwc & X11)..."
 chmod +x "${PROJECT_DIR}/scripts/kiosk.sh"
 
+# Always create ~/.config/labwc/autostart for Raspberry Pi OS Bookworm/Trixie (Wayland)
+mkdir -p "${HOME}/.config/labwc"
+LABWC_AUTOSTART="${HOME}/.config/labwc/autostart"
+touch "${LABWC_AUTOSTART}"
+if ! grep -q "akps-bsi-office-dashboard/scripts/kiosk.sh" "${LABWC_AUTOSTART}" 2>/dev/null; then
+  echo "/bin/bash ${PROJECT_DIR}/scripts/kiosk.sh >> ${HOME}/akps-kiosk.log 2>&1 &" >> "${LABWC_AUTOSTART}"
+fi
+
+# Also write XDG autostart .desktop fallback for X11 sessions
 AUTOSTART_DIR="${HOME}/.config/autostart"
 mkdir -p "${AUTOSTART_DIR}"
 cat > "${AUTOSTART_DIR}/akps-kiosk.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=AKPS BSI Office Dashboard Kiosk
-Exec=env DASHBOARD_URL=http://127.0.0.1:${PORT} ${PROJECT_DIR}/scripts/kiosk.sh
+Exec=${PROJECT_DIR}/scripts/kiosk.sh
 X-GNOME-Autostart-enabled=true
 EOF
 
-# Support Raspberry Pi OS Bookworm Labwc (Wayland) if active
-LABWC_AUTOSTART="${HOME}/.config/labwc/autostart"
-if [ -d "${HOME}/.config/labwc" ]; then
-  if ! grep -q "akps-bsi-office-dashboard/scripts/kiosk.sh" "${LABWC_AUTOSTART}" 2>/dev/null; then
-    echo "${PROJECT_DIR}/scripts/kiosk.sh &" >> "${LABWC_AUTOSTART}"
-  fi
+# Disable screen blanking via raspi-config non-interactive helper if available
+if command -v raspi-config >/dev/null 2>&1; then
+  sudo raspi-config nonint do_blanking 1 || true
 fi
 
 echo "[6/6] Semakan status pelayan..."
@@ -90,8 +96,5 @@ echo "----------------------------------------------------------------"
 echo " Paparan TV (Pi 3)  : http://127.0.0.1:${PORT}/"
 echo " Panel Admin (PC)   : http://${LAN_IP:-<IP-PI3>}:${PORT}/admin"
 echo "----------------------------------------------------------------"
-echo " TIP AUDIO HDMI TV:"
-echo "   Jika bunyi radio tidak keluar di TV, jalankan: sudo raspi-config"
-echo "   -> System Options -> Audio -> Pilih HDMI"
-echo "   Kemudian reboot Pi 3: sudo reboot"
+echo " Jalankan 'sudo reboot' supaya skrin TV terus buka Mod Kiosk."
 echo "================================================================"

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNIT KOMUNIKASI DAN KORPORAT AKPS BSI — Papan Maklumat Pejabat</title>
+  <meta name="description" content="Papan maklumat rasmi Unit Komunikasi dan Korporat AKPS BSI — Kalendar Masihi &amp; Hijri, Kehadiran Staf, Waktu Solat JAKIM, Pengumuman dan Radio Malaysia." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151a'/%3E%3Cpath d='M16 5l9 3.8v6.7c0 5.7-3.7 10-9 11.5-5.3-1.5-9-5.8-9-11.5V8.8L16 5z' fill='none' stroke='%23e5bc6e' stroke-width='2.2'/%3E%3Cpath d='M12 16l2.6 2.6L20 13.2' fill='none' stroke='%23e5bc6e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/tv.css" />
+</head>
+<body>
+  <div class="tv-shell">
+    <!-- TOP BAR -->
+    <header class="panel tv-header">
+      <div class="brand-group">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7.5 3.2v5.6c0 4.8-3.1 8.4-7.5 9.7-4.4-1.3-7.5-4.9-7.5-9.7V6.2L12 3z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="office-name" class="brand-title">UNIT KOMUNIKASI DAN KORPORAT</h1>
+          <div id="office-subtitle" class="brand-sub">AKPS BSI · Bangunan Sultan Iskandar, Johor Bahru</div>
+        </div>
+      </div>
+
+      <!-- Dynamic Island–style Radio Now Playing Capsule -->
+      <div id="radio-capsule" class="radio-capsule" aria-live="polite">
+        <div class="radio-eq" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="radio-meta">
+          <div id="radio-station-name" class="radio-station">Radio Pejabat</div>
+          <div id="radio-station-sub" class="radio-sub">Kawal dari Panel Admin PC</div>
+        </div>
+        <div id="radio-vol-badge" class="radio-vol-badge tabular">65%</div>
+      </div>
+
+      <!-- Clock & Dual Gregorian + Hijri Date -->
+      <div class="clock-cluster">
+        <div class="date-stack">
+          <div id="date-gregorian" class="date-gregorian">Memuatkan tarikh...</div>
+          <div id="date-hijri" class="date-hijri">—</div>
+        </div>
+        <div class="clock-divider" aria-hidden="true"></div>
+        <div class="clock-display tabular">
+          <span id="clock-hm" class="clock-hm">--:--</span>
+          <div class="clock-meta">
+            <span id="clock-sec" class="clock-sec">00</span>
+            <span id="clock-ampm" class="clock-ampm">PG</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN 2-COLUMN WORKSPACE -->
+    <main class="tv-main">
+      <!-- LEFT COLUMN: HYBRID MONTHLY CALENDAR + TODAY AGENDA -->
+      <div class="col-left">
+        <section class="panel calendar-panel" aria-label="Kalendar Bulanan Masihi dan Hijri">
+          <div class="cal-header">
+            <div class="cal-title-group">
+              <h2 id="cal-month-title" class="cal-month-title">Kalendar</h2>
+              <span id="cal-hijri-range" class="cal-hijri-range">—</span>
+            </div>
+            <div class="cal-controls-right">
+              <div class="cal-legend">
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent-blue)"></span>Mesyuarat</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent-green)"></span>Program</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent-amber)"></span>Tugasan</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent-coral)"></span>Penting</span>
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent-sky)"></span>Google</span>
+              </div>
+              <div class="cal-nav">
+                <button id="btn-prev-month" class="cal-nav-btn" type="button" title="Bulan sebelumnya">‹</button>
+                <button id="btn-today-month" class="cal-nav-btn" type="button">Hari Ini</button>
+                <button id="btn-next-month" class="cal-nav-btn" type="button" title="Bulan seterusnya">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cal-weekdays">
+            <div class="cal-weekday">Isnin</div>
+            <div class="cal-weekday">Selasa</div>
+            <div class="cal-weekday">Rabu</div>
+            <div class="cal-weekday">Khamis</div>
+            <div class="cal-weekday">Jumaat</div>
+            <div class="cal-weekday is-weekend">Sabtu</div>
+            <div class="cal-weekday is-weekend">Ahad</div>
+          </div>
+
+          <div id="cal-grid" class="cal-grid"></div>
+        </section>
+
+        <!-- TODAY & UPCOMING AGENDA STRIP -->
+        <section class="panel agenda-panel" aria-label="Agenda Hari Ini">
+          <div class="agenda-label-col">
+            <span id="agenda-heading" class="agenda-heading">Agenda Hari Ini</span>
+            <span id="agenda-count" class="agenda-count tabular">0 Aktiviti</span>
+          </div>
+          <div id="agenda-list" class="agenda-list"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: WAKTU SOLAT + KEHADIRAN STAF + PENGUMUMAN -->
+      <aside class="col-right">
+        <!-- WAKTU SOLAT JAKIM -->
+        <section class="panel prayer-panel" aria-label="Waktu Solat JAKIM">
+          <div class="widget-header">
+            <h2 id="prayer-zone-title" class="widget-title">Waktu Solat · JHR02</h2>
+            <span id="prayer-countdown" class="widget-sub-pill tabular">—</span>
+          </div>
+          <div id="prayer-grid" class="prayer-grid"></div>
+        </section>
+
+        <!-- KEHADIRAN STAF -->
+        <section class="panel attendance-panel" aria-label="Status Kehadiran Staf">
+          <div class="widget-header">
+            <h2 class="widget-title">Kehadiran Staf</h2>
+            <span id="attendance-ratio" class="attendance-ratio tabular">0 / 0 Hadir</span>
+          </div>
+
+          <div class="attendance-summary">
+            <div class="att-stat status-hadir">
+              <span id="stat-hadir" class="att-stat-val tabular">0</span>
+              <span class="att-stat-label">Hadir</span>
+            </div>
+            <div class="att-stat status-cuti">
+              <span id="stat-cuti" class="att-stat-val tabular">0</span>
+              <span class="att-stat-label">Cuti</span>
+            </div>
+            <div class="att-stat status-mc">
+              <span id="stat-mc" class="att-stat-val tabular">0</span>
+              <span class="att-stat-label">MC</span>
+            </div>
+            <div class="att-stat status-luar">
+              <span id="stat-luar" class="att-stat-val tabular">0</span>
+              <span class="att-stat-label">Luar/Lain</span>
+            </div>
+          </div>
+
+          <div id="staff-viewport" class="staff-viewport">
+            <div id="staff-list" class="staff-list"></div>
+          </div>
+        </section>
+
+        <!-- RUANG PENGUMUMAN -->
+        <section class="panel notice-panel" aria-label="Ruang Pengumuman">
+          <div class="widget-header">
+            <h2 class="widget-title">Pengumuman</h2>
+            <div class="notice-header-right">
+              <span id="notice-priority" class="notice-priority-pill prio-biasa">Makluman</span>
+              <div id="notice-dots" class="notice-dots"></div>
+            </div>
+          </div>
+          <div id="notice-title" class="notice-title">Tiada pengumuman aktif buat masa ini.</div>
+          <div id="notice-body" class="notice-body">Tambah atau kemaskini pengumuman unit melalui Panel Admin PC.</div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- QUIET STATUS FOOTER -->
+    <footer class="tv-footer">
+      <div class="live-indicator">
+        <span id="live-dot" class="live-dot"></span>
+        <span id="live-status-text">Sambungan Langsung · Kemaskini Automatik</span>
+      </div>
+      <div>
+        <span id="footer-sync-meta"></span>
+        <span> · </span>
+        <a href="/admin" class="footer-admin-link">Panel Admin PC (/admin)</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/js/tv.js"></script>
+</body>
+</html>

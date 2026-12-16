@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Kawalan PC — UNIT KOMUNIKASI DAN KORPORAT AKPS BSI</title>
+  <meta name="description" content="Panel pentadbiran PC untuk mengemaskini kalendar tugasan, kehadiran staf, pengumuman, waktu solat dan radio TV dashboard AKPS BSI." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151a'/%3E%3Cpath d='M16 5l9 3.8v6.7c0 5.7-3.7 10-9 11.5-5.3-1.5-9-5.8-9-11.5V8.8L16 5z' fill='none' stroke='%23e5bc6e' stroke-width='2.2'/%3E%3Cpath d='M12 16l2.6 2.6L20 13.2' fill='none' stroke='%23e5bc6e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <!-- SIDEBAR NAVIGATION -->
+    <aside class="admin-sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7.5 3.2v5.6c0 4.8-3.1 8.4-7.5 9.7-4.4-1.3-7.5-4.9-7.5-9.7V6.2L12 3z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="sidebar-brand-title">Panel Admin UKK</div>
+          <div class="sidebar-brand-sub">AKPS BSI · Kawalan TV</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Menu Pentadbiran">
+        <button id="nav-tasks" class="nav-btn is-active" data-tab="tasks" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Kalendar &amp; Tugasan
+        </button>
+        <button id="nav-staff" class="nav-btn" data-tab="staff" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Kehadiran Staf
+        </button>
+        <button id="nav-radio" class="nav-btn" data-tab="radio" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M19.1 4.9c3.9 3.9 3.9 10.3 0 14.2M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><circle cx="12" cy="12" r="2"/></svg>
+          Radio Malaysia
+        </button>
+        <button id="nav-notices" class="nav-btn" data-tab="notices" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Pengumuman
+        </button>
+        <button id="nav-settings" class="nav-btn" data-tab="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Tetapan &amp; Google Cal
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/" target="_blank" rel="noopener" class="btn-tv-preview">
+          Buka Paparan TV ↗
+        </a>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="admin-main">
+      <!-- ==================== TAB 1: KALENDAR & TUGASAN ==================== -->
+      <section id="tab-tasks" class="tab-panel is-active">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kalendar &amp; Tugasan</h1>
+            <p class="page-desc">Tambah atau kemaskini tugasan harian unit. Perubahan akan terus muncul di skrin TV secara automatik.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btn-sync-gcal" class="btn" type="button">Sync Google Calendar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 id="task-form-heading" class="card-title">Tambah Tugasan / Acara Baru</h2>
+            <button id="btn-task-cancel-edit" class="btn btn-sm" type="button" style="display:none;">Batal Edit</button>
+          </div>
+          <form id="task-form" class="form-grid">
+            <input type="hidden" id="task-id" value="" />
+            <div class="field col-8">
+              <label for="task-title">Tajuk Tugasan / Acara *</label>
+              <input id="task-title" type="text" placeholder="Contoh: Mesyuarat Penyelarasan Korporat AKPS" required />
+            </div>
+            <div class="field col-4">
+              <label for="task-category">Kategori Warna</label>
+              <select id="task-category">
+                <option value="mesyuarat">Mesyuarat (Biru)</option>
+                <option value="program">Program / Liputan (Hijau)</option>
+                <option value="tugasan" selected>Tugasan (Kuning)</option>
+                <option value="penting">Penting / Protokol (Merah)</option>
+                <option value="cuti">Cuti / Perayaan (Emas)</option>
+              </select>
+            </div>
+
+            <div class="field col-3">
+              <label for="task-start-date">Tarikh Mula *</label>
+              <input id="task-start-date" type="date" required />
+            </div>
+            <div class="field col-3">
+              <label for="task-end-date">Tarikh Tamat (Opsyenal)</label>
+              <input id="task-end-date" type="date" />
+            </div>
+            <div class="field col-3">
+              <label for="task-start-time">Masa Mula</label>
+              <input id="task-start-time" type="time" />
+            </div>
+            <div class="field col-3">
+              <label for="task-end-time">Masa Tamat</label>
+              <input id="task-end-time" type="time" />
+            </div>
+
+            <div class="field col-6">
+              <label for="task-location">Lokasi</label>
+              <input id="task-location" type="text" placeholder="Contoh: Bilik Mesyuarat UKK / Kompleks BSI" />
+            </div>
+            <div class="field col-6">
+              <label for="task-notes">Catatan Ringkas</label>
+              <input id="task-notes" type="text" placeholder="Contoh: Bawa kamera &amp; draf siaran media" />
+            </div>
+
+            <div class="col-12 btn-row">
+              <button id="btn-task-submit" class="btn btn-primary" type="submit">Simpan ke Kalendar TV</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Senarai Tugasan Lokal</h2>
+              <div id="gcal-sync-status" class="card-sub">Mod Hybrid aktif (Lokal + Google Calendar)</div>
+            </div>
+            <input id="task-search" type="text" placeholder="Cari tugasan..." style="max-width:240px;" />
+          </div>
+          <div id="tasks-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: KEHADIRAN STAF ==================== -->
+      <section id="tab-staff" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kehadiran &amp; Pergerakan Staf</h1>
+            <p class="page-desc">Klik mana-mana butang status untuk kemaskini kehadiran staf secara langsung di skrin TV.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btn-reset-attendance" class="btn btn-success" type="button">Reset Semua ke Hadir</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Status Harian Staf (<span id="admin-staff-count" class="tabular">0</span>)</h2>
+          </div>
+          <div id="staff-admin-list" class="item-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Tambah Staf Baru</h2>
+          </div>
+          <form id="staff-add-form" class="form-grid">
+            <div class="field col-6">
+              <label for="new-staff-name">Nama Penuh Staf *</label>
+              <input id="new-staff-name" type="text" placeholder="Contoh: En. Mohamad Danial" required />
+            </div>
+            <div class="field col-4">
+              <label for="new-staff-role">Jawatan / Bahagian</label>
+              <input id="new-staff-role" type="text" placeholder="Contoh: Pegawai Media Korporat" />
+            </div>
+            <div class="field col-2" style="grid-column: span 2;">
+              <label for="new-staff-order">Susunan</label>
+              <input id="new-staff-order" type="number" value="10" min="1" max="999" />
+            </div>
+            <div class="col-12">
+              <button class="btn btn-primary" type="submit">Tambah Staf</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: RADIO MALAYSIA ==================== -->
+      <section id="tab-radio" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Radio Online Malaysia</h1>
+            <p class="page-desc">Pilih stesen radio Malaysia untuk dimainkan terus ke speaker TV melalui Raspberry Pi 3.</p>
+          </div>
+        </div>
+
+        <div class="radio-console">
+          <div class="radio-now-info">
+            <div class="radio-disc" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <div>
+              <div id="admin-radio-title" class="radio-now-title">Radio Dimatikan</div>
+              <div id="admin-radio-sub" class="radio-now-sub">Pilih mana-mana stesen di bawah untuk mula</div>
+            </div>
+          </div>
+
+          <div class="radio-controls-group">
+            <div class="volume-wrap">
+              <span style="font-size:12px;color:var(--text-secondary);font-weight:600;">Vol</span>
+              <input id="radio-volume-slider" type="range" min="0" max="100" value="65" />
+              <span id="radio-volume-val" class="tabular" style="font-size:12.5px;font-weight:700;min-width:34px;text-align:right;">65%</span>
+            </div>
+            <button id="btn-radio-mute" class="btn" type="button">Senyap (Mute)</button>
+            <button id="btn-radio-stop" class="btn btn-danger" type="button">Henti Radio</button>
+          </div>
+        </div>
+
+        <!-- Optional Browser Audio Preview (for testing on PC without Pi 3 mpv) -->
+        <div class="card" style="padding:14px 18px;">
+          <div class="card-head" style="margin-bottom:0;">
+            <div>
+              <div class="toggle-info-title">Uji Bunyi di Browser PC (Opsyenal)</div>
+              <div id="radio-backend-note" class="toggle-info-sub">Audio utama dimainkan melalui HDMI TV pada Raspberry Pi 3.</div>
+            </div>
+            <audio id="pc-preview-audio" controls style="height:34px;max-width:320px;"></audio>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div id="radio-cat-filters" class="category-pills"></div>
+            <input id="radio-search" type="text" placeholder="Cari stesen radio..." style="max-width:220px;" />
+          </div>
+          <div id="stations-grid" class="stations-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Tambah Stesen Radio Custom</h2>
+          </div>
+          <form id="station-add-form" class="form-grid">
+            <div class="field col-4">
+              <label for="st-name">Nama Stesen *</label>
+              <input id="st-name" type="text" placeholder="Contoh: Klasik Rock FM" required />
+            </div>
+            <div class="field col-3">
+              <label for="st-category">Kategori</label>
+              <select id="st-category">
+                <option value="Melayu">Melayu</option>
+                <option value="Islamik">Islamik</option>
+                <option value="RTM / Negeri">RTM / Negeri</option>
+                <option value="Berita">Berita</option>
+                <option value="English">English</option>
+                <option value="Mandarin & Tamil">Mandarin &amp; Tamil</option>
+              </select>
+            </div>
+            <div class="field col-2" style="grid-column: span 2;">
+              <label for="st-freq">Frekuensi</label>
+              <input id="st-freq" type="text" placeholder="104.5 FM" />
+            </div>
+            <div class="field col-3">
+              <label for="st-url">URL Strim (.mp3/.aac/.m3u8) *</label>
+              <input id="st-url" type="url" placeholder="https://..." required />
+            </div>
+            <div class="col-12">
+              <button class="btn btn-primary" type="submit">Tambah Stesen</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: PENGUMUMAN ==================== -->
+      <section id="tab-notices" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Ruang Pengumuman</h1>
+            <p class="page-desc">Papar memo, peringatan mesyuarat atau makluman segera di papan maklumat TV.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 id="notice-form-heading" class="card-title">Cipta Pengumuman Baru</h2>
+            <button id="btn-notice-cancel-edit" class="btn btn-sm" type="button" style="display:none;">Batal Edit</button>
+          </div>
+          <form id="notice-form" class="form-grid">
+            <input type="hidden" id="notice-id" value="" />
+            <div class="field col-6">
+              <label for="notice-input-title">Tajuk Pengumuman *</label>
+              <input id="notice-input-title" type="text" placeholder="Contoh: Perhimpunan Bulanan AKPS BSI" required />
+            </div>
+            <div class="field col-3">
+              <label for="notice-input-priority">Keutamaan</label>
+              <select id="notice-input-priority">
+                <option value="biasa">Makluman Biasa (Biru)</option>
+                <option value="penting">Penting (Kuning)</option>
+                <option value="segera">Segera (Merah)</option>
+              </select>
+            </div>
+            <div class="field col-3">
+              <label for="notice-input-expires">Tamat Paparan (Opsyenal)</label>
+              <input id="notice-input-expires" type="date" />
+            </div>
+            <div class="field col-12">
+              <label for="notice-input-body">Kandungan Pengumuman *</label>
+              <textarea id="notice-input-body" placeholder="Tulis maklumat ringkas dan jelas untuk dibaca di TV..." required></textarea>
+            </div>
+            <div class="col-12 btn-row">
+              <button id="btn-notice-submit" class="btn btn-primary" type="submit">Papar di TV</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Senarai Pengumuman</h2>
+          </div>
+          <div id="notices-admin-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: TETAPAN & GOOGLE CALENDAR ==================== -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Tetapan Sistem &amp; Google Calendar</h1>
+            <p class="page-desc">Ubah nama pejabat, zon Waktu Solat JAKIM, pautan Google Calendar iCal, dan automasi harian.</p>
+          </div>
+        </div>
+
+        <form id="settings-form" class="item-list" style="gap:18px;">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Identiti Pejabat &amp; Paparan</h2>
+            </div>
+            <div class="form-grid">
+              <div class="field col-6">
+                <label for="set-office-name">Nama Pejabat / Unit</label>
+                <input id="set-office-name" type="text" />
+              </div>
+              <div class="field col-6">
+                <label for="set-office-subtitle">Subtajuk / Lokasi</label>
+                <input id="set-office-subtitle" type="text" />
+              </div>
+              <div class="field col-6">
+                <label for="set-prayer-zone">Zon Waktu Solat JAKIM</label>
+                <select id="set-prayer-zone"></select>
+              </div>
+              <div class="field col-3">
+                <label for="set-notice-rotate">Pusingan Pengumuman (Saat)</label>
+                <input id="set-notice-rotate" type="number" min="4" max="60" value="10" />
+              </div>
+              <div class="field col-3">
+                <label for="set-azan-mins">Tempoh Senyap Azan (Minit)</label>
+                <input id="set-azan-mins" type="number" min="1" max="20" value="5" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Sync Google Calendar (Mod Hybrid)</h2>
+                <div class="card-sub">Masukkan satu pautan iCal (.ics) setiap baris. Sistem akan auto-sync setiap 15 minit.</div>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label for="set-ical-urls">Pautan iCal (.ics) Google Calendar</label>
+              <textarea id="set-ical-urls" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"></textarea>
+            </div>
+            <div class="help-box">
+              <strong>Cara dapatkan pautan Google Calendar:</strong> Buka <strong>Google Calendar</strong> di PC → Klik ikon 3 titik pada kalendar anda → <strong>Settings and sharing</strong> → Tatal ke bahagian bawah → Salin <strong>"Secret address in iCal format"</strong> (berakhir dengan <code>.ics</code>) dan tampal di ruangan atas.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Automasi &amp; Format</h2>
+            </div>
+            <div class="item-list">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-info-title">Format Jam 24 Jam</div>
+                  <div class="toggle-info-sub">Matikan untuk format 12 jam (AM/PM)</div>
+                </div>
+                <label class="switch">
+                  <input id="set-clock-24h" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-info-title">Reset Kehadiran Automatik Setiap Pagi</div>
+                  <div class="toggle-info-sub">Staf dikembalikan ke 'Hadir' selepas tengah malam, kecuali staf yang masih dalam tempoh Cuti/MC berjadual.</div>
+                </div>
+                <label class="switch">
+                  <input id="set-auto-reset" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-info-title">Senyapkan Radio Automatik Semasa Masuk Waktu Solat</div>
+                  <div class="toggle-info-sub">Radio TV akan senyap sementara apabila masuk waktu Subuh, Zohor, Asar, Maghrib atau Isyak.</div>
+                </div>
+                <label class="switch">
+                  <input id="set-auto-mute-azan" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" type="submit">Simpan Semua Tetapan</button>
+            <button id="btn-refresh-prayer" class="btn" type="button">Muat Semula Waktu Solat JAKIM</button>
+          </div>
+        </form>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Maklumat Pelayan Raspberry Pi 3</h2>
+          </div>
+          <div id="sys-info-grid" class="sys-info-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>

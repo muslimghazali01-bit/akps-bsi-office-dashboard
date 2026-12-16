@@ -1,0 +1,595 @@
+/* ==========================================================================
+   AKPS BSI TV Dashboard Controller
+   Real-time SSE updates, live MYT clock, dual Gregorian/Hijri monthly grid,
+   prayer countdown, staff roster auto-scroll, and rotating announcements.
+   ========================================================================== */
+
+(() => {
+  "use strict";
+
+  const DAYS_MY = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  const MONTHS_MY = [
+    "Januari", "Februari", "Mac", "April", "Mei", "Jun",
+    "Julai", "Ogos", "September", "Oktober", "November", "Disember",
+  ];
+  const MONTHS_SHORT_MY = [
+    "Jan", "Feb", "Mac", "Apr", "Mei", "Jun",
+    "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis",
+  ];
+
+  const STATUS_META = {
+    hadir: { label: "Hadir", cls: "status-hadir" },
+    cuti: { label: "Cuti", cls: "status-cuti" },
+    mc: { label: "MC", cls: "status-mc" },
+    luar: { label: "Tugas Luar", cls: "status-luar" },
+    kursus: { label: "Kursus", cls: "status-kursus" },
+    wfh: { label: "BDR / WFH", cls: "status-wfh" },
+    tidak_hadir: { label: "Tidak Hadir", cls: "status-tidak_hadir" },
+  };
+
+  const PRIORITY_META = {
+    segera: { label: "Segera", cls: "prio-segera" },
+    penting: { label: "Penting", cls: "prio-penting" },
+    biasa: { label: "Makluman", cls: "prio-biasa" },
+  };
+
+  const state = {
+    viewYear: null,
+    viewMonth: null,
+    isCustomMonth: false,
+    settings: {},
+    prayer: null,
+    calendar: null,
+    agenda: null,
+    attendance: null,
+    announcements: [],
+    noticeIdx: 0,
+    noticeTimer: null,
+    radioState: null,
+    serverOffsetMs: 0,
+    lastDayRendered: "",
+    staffScrollPos: 0,
+    staffScrollDir: 1,
+    staffScrollPause: 0,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getNowMYT() {
+    // Convert corrected UTC epoch to Asia/Kuala_Lumpur (UTC+8)
+    const nowUtc = Date.now() + state.serverOffsetMs;
+    return new Date(nowUtc + 8 * 3600 * 1000);
+  }
+
+  function formatShortDate(iso) {
+    if (!iso || iso.length < 10) return "";
+    const parts = iso.split("-");
+    return `${parseInt(parts[2], 10)} ${MONTHS_SHORT_MY[parseInt(parts[1], 10) - 1] || ""}`;
+  }
+
+  function formatTime12(hhmm) {
+    if (!hhmm || !hhmm.includes(":")) return "";
+    const [hStr, mStr] = hhmm.split(":");
+    let h = parseInt(hStr, 10);
+    if (Number.isNaN(h)) return hhmm;
+    if (state.settings.clock_24h === "true") {
+      return `${String(h).padStart(2, "0")}:${mStr}`;
+    }
+    const suffix = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return `${h}:${mStr} ${suffix}`;
+  }
+
+  /* ---------- Clock & Live Prayer Countdown ---------- */
+
+  function tickClock() {
+    const d = getNowMYT();
+    const hh = d.getUTCHours();
+    const mm = d.getUTCMinutes();
+    const ss = d.getUTCSeconds();
+    const dayName = DAYS_MY[d.getUTCDay()];
+    const dayNum = d.getUTCDate();
+    const monthIdx = d.getUTCMonth();
+    const year = d.getUTCFullYear();
+
+    const use24 = state.settings.clock_24h === "true";
+    if (use24) {
+      $("clock-hm").textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      $("clock-ampm").textContent = "MYT";
+    } else {
+      const h12 = hh % 12 || 12;
+      $("clock-hm").textContent = `${String(h12).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      $("clock-ampm").textContent = hh >= 12 ? "PM" : "AM";
+    }
+    $("clock-sec").textContent = String(ss).padStart(2, "0");
+    $("date-gregorian").textContent = `${dayName}, ${dayNum} ${MONTHS_MY[monthIdx]} ${year}`;
+
+    // Midnight rollover detection -> reload full bootstrap cleanly
+    const todayKey = `${year}-${String(monthIdx + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+    if (state.lastDayRendered && state.lastDayRendered !== todayKey) {
+      state.isCustomMonth = false;
+      fetchBootstrap();
+    }
+    state.lastDayRendered = todayKey;
+
+    updatePrayerCountdown(hh, mm);
+  }
+
+  function updatePrayerCountdown(nowH, nowM) {
+    if (!state.prayer || !state.prayer.times) return;
+    const nowMins = nowH * 60 + nowM;
+    let currentKey = "isha";
+    let nextItem = null;
+
+    for (const p of state.prayer.times) {
+      const parts = String(p.time || "").split(":");
+      if (parts.length < 2) continue;
+      const pMins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      if (nowMins >= pMins) {
+        currentKey = p.key;
+      } else if (!nextItem) {
+        nextItem = { ...p, diff: pMins - nowMins };
+      }
+    }
+
+    if (!nextItem && state.prayer.times.length > 0) {
+      const fajr = state.prayer.times[0];
+      const [fh, fm] = fajr.time.split(":").map(Number);
+      nextItem = { ...fajr, diff: 1440 - nowMins + (fh * 60 + fm) };
+    }
+
+    if (nextItem) {
+      const hrs = Math.floor(nextItem.diff / 60);
+      const mins = nextItem.diff % 60;
+      const text = hrs > 0 ? `${nextItem.label} · ${hrs}j ${mins}m lagi` : `${nextItem.label} · ${mins} min lagi`;
+      $("prayer-countdown").textContent = text;
+    }
+
+    // Highlight tiles
+    const tiles = $("prayer-grid").querySelectorAll(".prayer-tile");
+    tiles.forEach((el) => {
+      const k = el.dataset.key;
+      el.classList.toggle("is-next", Boolean(nextItem && k === nextItem.key));
+      el.classList.toggle("is-current", k === currentKey && (!nextItem || k !== nextItem.key));
+    });
+  }
+
+  /* ---------- Renderers ---------- */
+
+  function renderSettings() {
+    const s = state.settings;
+    if (s.office_name) $("office-name").textContent = s.office_name;
+    if (s.office_subtitle) $("office-subtitle").textContent = s.office_subtitle;
+  }
+
+  function renderRadio(r) {
+    if (!r) return;
+    state.radioState = r;
+    const cap = $("radio-capsule");
+    cap.classList.toggle("is-playing", Boolean(r.is_playing && !r.muted && !r.azan_muted));
+    cap.classList.toggle("is-muted", Boolean(r.is_playing && (r.muted || r.azan_muted)));
+
+    if (r.is_playing && r.station_name) {
+      $("radio-station-name").textContent = r.station_name;
+      if (r.azan_muted) {
+        $("radio-station-sub").textContent = "Disenyapkan sementara · Waktu Solat";
+      } else if (r.muted) {
+        $("radio-station-sub").textContent = `${r.station_frequency || r.station_category} · Senyap`;
+      } else {
+        $("radio-station-sub").textContent = r.station_frequency
+          ? `${r.station_frequency} · Siaran Langsung`
+          : `${r.station_category || "Radio Malaysia"} · Langsung`;
+      }
+    } else {
+      $("radio-station-name").textContent = "Radio Pejabat";
+      $("radio-station-sub").textContent = "Dimatikan · Kawal dari PC Admin";
+    }
+    $("radio-vol-badge").textContent = r.muted || r.azan_muted ? "MUTE" : `${r.volume ?? 65}%`;
+  }
+
+  function renderPrayer() {
+    const p = state.prayer;
+    if (!p) return;
+    $("date-hijri").textContent = p.hijri_full || "";
+    const shortArea = (p.zone_name || "").split(",")[0];
+    $("prayer-zone-title").textContent = `Waktu Solat · ${shortArea} (${p.zone})`;
+
+    const html = (p.times || [])
+      .map(
+        (t) => `
+        <div class="prayer-tile" data-key="${escapeHtml(t.key)}">
+          <span class="prayer-name">${escapeHtml(t.label)}</span>
+          <span class="prayer-time tabular">${escapeHtml(t.time)}</span>
+        </div>`
+      )
+      .join("");
+    $("prayer-grid").innerHTML = html;
+
+    const now = getNowMYT();
+    updatePrayerCountdown(now.getUTCHours(), now.getUTCMinutes());
+  }
+
+  function renderCalendar() {
+    const cal = state.calendar;
+    if (!cal) return;
+    state.viewYear = cal.year;
+    state.viewMonth = cal.month;
+
+    $("cal-month-title").textContent = `${MONTHS_MY[cal.month - 1]} ${cal.year}`;
+    $("cal-hijri-range").textContent = cal.hijri_header || "";
+
+    const maxChipsPerCell = cal.weeks >= 6 ? 2 : 3;
+
+    const cellsHtml = (cal.cells || [])
+      .map((cell) => {
+        const classes = ["cal-cell"];
+        if (!cell.in_month) classes.push("is-outside");
+        if (cell.is_weekend) classes.push("is-weekend");
+        if (cell.is_today) classes.push("is-today");
+
+        const isFirstHijri = cell.hijri_day === 1;
+        const hijriText = isFirstHijri ? `1 ${cell.hijri_month_short}` : String(cell.hijri_day);
+
+        const visibleEvents = (cell.events || []).slice(0, maxChipsPerCell);
+        const hiddenCount = Math.max(0, (cell.events || []).length - maxChipsPerCell);
+
+        const chipsHtml = visibleEvents
+          .map((ev) => {
+            const catCls = `cat-${ev.category || "tugasan"}`;
+            const timePart = ev.start_time
+              ? `<span class="cal-event-time tabular">${escapeHtml(ev.start_time)}</span>`
+              : "";
+            return `
+              <div class="cal-event-chip ${catCls}" title="${escapeHtml(ev.title)}">
+                <span class="cal-event-bar"></span>
+                ${timePart}
+                <span class="cal-event-title">${escapeHtml(ev.title)}</span>
+              </div>`;
+          })
+          .join("");
+
+        const moreHtml = hiddenCount > 0 ? `<div class="cell-more">+${hiddenCount} lagi</div>` : "";
+
+        return `
+          <div class="${classes.join(" ")}" data-date="${cell.date}">
+            <div class="cell-top">
+              <span class="cell-greg tabular">${cell.day}</span>
+              <span class="cell-hijri tabular ${isFirstHijri ? "is-first-hijri" : ""}" title="${escapeHtml(cell.hijri_full)}">${escapeHtml(hijriText)}</span>
+            </div>
+            <div class="cell-events">
+              ${chipsHtml}
+              ${moreHtml}
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    $("cal-grid").innerHTML = cellsHtml;
+
+    const syncMeta = cal.last_ical_sync
+      ? `Sync Google Calendar: ${cal.last_ical_sync}`
+      : "Mod Kalendar Hybrid (Lokal + Google iCal)";
+    $("footer-sync-meta").textContent = syncMeta;
+  }
+
+  function renderAgenda() {
+    const ag = state.agenda;
+    if (!ag) return;
+    const todayList = ag.today || [];
+    const upcomingList = ag.upcoming || [];
+
+    const hasToday = todayList.length > 0;
+    const displayList = hasToday
+      ? [...todayList, ...upcomingList].slice(0, 3)
+      : upcomingList.slice(0, 3);
+
+    $("agenda-heading").textContent = hasToday ? "Agenda Hari Ini" : "Agenda Akan Datang";
+    $("agenda-count").textContent = hasToday
+      ? `${todayList.length} Hari Ini`
+      : `${upcomingList.length} Terdekat`;
+
+    if (displayList.length === 0) {
+      $("agenda-list").innerHTML = `<div class="agenda-empty">Tiada tugasan dijadualkan dalam 7 hari terdekat. Tambah tugasan di Panel Admin PC.</div>`;
+      return;
+    }
+
+    const todayIso = state.lastDayRendered || "";
+    $("agenda-list").innerHTML = displayList
+      .map((ev) => {
+        const isTodayEv = ev.start_date <= todayIso && todayIso <= ev.end_date;
+        const catCls = `cat-${ev.category || "tugasan"}`;
+        const timeStr = ev.start_time
+          ? ev.end_time
+            ? `${formatTime12(ev.start_time)} – ${formatTime12(ev.end_time)}`
+            : formatTime12(ev.start_time)
+          : "Sepanjang Hari";
+        const dayBadge = isTodayEv ? "Hari Ini" : formatShortDate(ev.start_date);
+        const locStr = ev.location || (ev.source === "google" ? "Google Calendar" : "Pejabat UKK AKPS BSI");
+
+        return `
+          <div class="agenda-card ${catCls}">
+            <div class="agenda-card-top">
+              <span class="agenda-time-tag tabular">${escapeHtml(timeStr)}</span>
+              <span class="agenda-day-tag">${escapeHtml(dayBadge)}</span>
+            </div>
+            <div class="agenda-card-title">${escapeHtml(ev.title)}</div>
+            <div class="agenda-card-loc">${escapeHtml(locStr)}</div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderAttendance() {
+    const att = state.attendance;
+    if (!att) return;
+    const counts = att.counts || {};
+    const hadir = counts.hadir || 0;
+    const cuti = counts.cuti || 0;
+    const mc = counts.mc || 0;
+    const other = (counts.luar || 0) + (counts.kursus || 0) + (counts.wfh || 0) + (counts.tidak_hadir || 0);
+
+    $("attendance-ratio").textContent = `${hadir} / ${att.total || 0} Hadir`;
+    $("stat-hadir").textContent = hadir;
+    $("stat-cuti").textContent = cuti;
+    $("stat-mc").textContent = mc;
+    $("stat-luar").textContent = other;
+
+    const items = att.items || [];
+    if (items.length === 0) {
+      $("staff-list").innerHTML = `<div class="agenda-empty" style="padding:12px">Tiada senarai staf. Tambah staf melalui Panel Admin PC.</div>`;
+      return;
+    }
+
+    // Sort: non-hadir alerts highlighted neatly or keep natural sort_order
+    $("staff-list").innerHTML = items
+      .map((st) => {
+        const meta = STATUS_META[st.status] || STATUS_META.hadir;
+        let detail = st.role || "";
+        if (st.note) {
+          detail = st.note;
+        }
+        if (st.status !== "hadir" && st.leave_start && st.leave_end && st.leave_end !== st.leave_start) {
+          const rng = `${formatShortDate(st.leave_start)} – ${formatShortDate(st.leave_end)}`;
+          detail = detail ? `${detail} (${rng})` : rng;
+        } else if (st.status !== "hadir" && st.leave_end && !detail) {
+          detail = `Hingga ${formatShortDate(st.leave_end)}`;
+        }
+
+        return `
+          <div class="staff-row ${meta.cls}">
+            <div class="staff-left">
+              <span class="staff-dot"></span>
+              <div class="staff-info">
+                <span class="staff-name">${escapeHtml(st.name)}</span>
+                <span class="staff-detail">${escapeHtml(detail || "Bertugas di pejabat")}</span>
+              </div>
+            </div>
+            <span class="staff-pill">${escapeHtml(meta.label)}</span>
+          </div>`;
+      })
+      .join("");
+
+    // Reset auto-scroll position on refresh
+    state.staffScrollPos = 0;
+    $("staff-viewport").scrollTop = 0;
+  }
+
+  function renderAnnouncementFrame() {
+    const list = state.announcements || [];
+    if (list.length === 0) {
+      $("notice-priority").className = "notice-priority-pill prio-biasa";
+      $("notice-priority").textContent = "Makluman";
+      $("notice-dots").innerHTML = "";
+      $("notice-title").textContent = "Tiada pengumuman aktif buat masa ini.";
+      $("notice-body").textContent = "Tambah pengumuman unit melalui Panel Admin PC untuk dipaparkan di sini.";
+      return;
+    }
+
+    if (state.noticeIdx >= list.length) state.noticeIdx = 0;
+    const current = list[state.noticeIdx];
+    const pMeta = PRIORITY_META[current.priority] || PRIORITY_META.biasa;
+
+    $("notice-priority").className = `notice-priority-pill ${pMeta.cls}`;
+    $("notice-priority").textContent = pMeta.label;
+    $("notice-title").textContent = current.title;
+    $("notice-body").textContent = current.body;
+
+    $("notice-dots").innerHTML =
+      list.length > 1
+        ? list
+            .map((_, idx) => `<span class="notice-dot ${idx === state.noticeIdx ? "is-active" : ""}"></span>`)
+            .join("")
+        : "";
+  }
+
+  function restartNoticeRotation() {
+    if (state.noticeTimer) clearInterval(state.noticeTimer);
+    const secs = Math.max(4, parseInt(state.settings.notice_rotate_seconds || "10", 10) || 10);
+    renderAnnouncementFrame();
+    if ((state.announcements || []).length > 1) {
+      state.noticeTimer = setInterval(() => {
+        state.noticeIdx = (state.noticeIdx + 1) % state.announcements.length;
+        renderAnnouncementFrame();
+      }, secs * 1000);
+    }
+  }
+
+  /* ---------- Gentle Auto-Scroll for Large Staff Lists ---------- */
+  function startStaffAutoScroll() {
+    setInterval(() => {
+      const vp = $("staff-viewport");
+      if (!vp) return;
+      const maxScroll = vp.scrollHeight - vp.clientHeight;
+      if (maxScroll <= 6) return;
+
+      if (state.staffScrollPause > 0) {
+        state.staffScrollPause -= 1;
+        return;
+      }
+
+      state.staffScrollPos += state.staffScrollDir * 0.6;
+      if (state.staffScrollPos >= maxScroll) {
+        state.staffScrollPos = maxScroll;
+        state.staffScrollDir = -1;
+        state.staffScrollPause = 90; // pause ~4.5s at bottom
+      } else if (state.staffScrollPos <= 0) {
+        state.staffScrollPos = 0;
+        state.staffScrollDir = 1;
+        state.staffScrollPause = 110; // pause ~5.5s at top
+      }
+      vp.scrollTop = state.staffScrollPos;
+    }, 50);
+  }
+
+  /* ---------- Data Fetching ---------- */
+
+  async function fetchBootstrap() {
+    try {
+      const qs = state.isCustomMonth && state.viewYear && state.viewMonth
+        ? `?year=${state.viewYear}&month=${state.viewMonth}`
+        : "";
+      const resp = await fetch(`/api/bootstrap${qs}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+
+      if (data.server_time) {
+        const srvMs = Date.parse(data.server_time);
+        if (!Number.isNaN(srvMs)) {
+          state.serverOffsetMs = srvMs - Date.now();
+        }
+      }
+
+      state.settings = data.settings || {};
+      state.prayer = data.prayer || null;
+      state.calendar = data.calendar || null;
+      state.agenda = data.agenda || null;
+      state.attendance = data.attendance || null;
+      state.announcements = data.announcements || [];
+
+      renderSettings();
+      renderPrayer();
+      renderCalendar();
+      renderAgenda();
+      renderAttendance();
+      restartNoticeRotation();
+      renderRadio(data.radio?.state);
+      tickClock();
+    } catch (err) {
+      console.error("Gagal memuatkan data dashboard:", err);
+    }
+  }
+
+  async function refreshCalendarOnly() {
+    try {
+      const qs = state.isCustomMonth && state.viewYear && state.viewMonth
+        ? `?year=${state.viewYear}&month=${state.viewMonth}`
+        : "";
+      const resp = await fetch(`/api/calendar${qs}`, { cache: "no-store" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.calendar = data.calendar;
+      state.agenda = data.agenda;
+      renderCalendar();
+      renderAgenda();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function refreshAttendanceOnly() {
+    try {
+      const resp = await fetch("/api/staff", { cache: "no-store" });
+      if (!resp.ok) return;
+      state.attendance = await resp.json();
+      renderAttendance();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function refreshAnnouncementsOnly() {
+    try {
+      const resp = await fetch("/api/announcements?only_active=true", { cache: "no-store" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.announcements = data.items || [];
+      state.noticeIdx = 0;
+      restartNoticeRotation();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  /* ---------- Month Navigation ---------- */
+
+  function shiftMonth(delta) {
+    if (!state.viewYear || !state.viewMonth) return;
+    let m = state.viewMonth + delta;
+    let y = state.viewYear;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    state.viewYear = y;
+    state.viewMonth = m;
+    state.isCustomMonth = true;
+    refreshCalendarOnly();
+  }
+
+  /* ---------- SSE Real-Time Connection ---------- */
+
+  function connectSSE() {
+    const dot = $("live-dot");
+    const statusText = $("live-status-text");
+    const es = new EventSource("/api/events");
+
+    es.addEventListener("connected", () => {
+      dot.classList.remove("is-offline");
+      statusText.textContent = "Sambungan Langsung · Kemaskini Automatik";
+    });
+
+    es.addEventListener("calendar_updated", () => refreshCalendarOnly());
+    es.addEventListener("attendance_updated", () => refreshAttendanceOnly());
+    es.addEventListener("announcements_updated", () => refreshAnnouncementsOnly());
+    es.addEventListener("radio_updated", (ev) => {
+      try {
+        renderRadio(JSON.parse(ev.data));
+      } catch (_) {}
+    });
+    es.addEventListener("settings_updated", () => fetchBootstrap());
+
+    es.onerror = () => {
+      dot.classList.add("is-offline");
+      statusText.textContent = "Menyambung semula ke pelayan...";
+    };
+  }
+
+  /* ---------- Init ---------- */
+
+  $("btn-prev-month").addEventListener("click", () => shiftMonth(-1));
+  $("btn-next-month").addEventListener("click", () => shiftMonth(1));
+  $("btn-today-month").addEventListener("click", () => {
+    state.isCustomMonth = false;
+    state.viewYear = null;
+    state.viewMonth = null;
+    refreshCalendarOnly();
+  });
+
+  fetchBootstrap();
+  connectSSE();
+  startStaffAutoScroll();
+  setInterval(tickClock, 1000);
+  // Periodic safety refresh every 10 minutes
+  setInterval(fetchBootstrap, 10 * 60 * 1000);
+})();

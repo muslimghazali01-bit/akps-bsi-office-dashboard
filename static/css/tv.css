@@ -1,0 +1,964 @@
+/* ==========================================================================
+   TV Kiosk Dashboard Layout — 16:9 Fullscreen (1080p & 720p responsive)
+   Optimized for crisp readability from across an office and low Pi 3 load
+   ========================================================================== */
+
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+.tv-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  padding: 16px 20px 14px;
+  gap: 14px;
+}
+
+/* ---------- Top Bar ---------- */
+.tv-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 12px 20px;
+  min-height: 76px;
+  flex-shrink: 0;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.brand-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #252c38 0%, #171b22 100%);
+  border: 1px solid rgba(229, 188, 110, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent-gold);
+}
+
+.brand-emblem svg {
+  width: 24px;
+  height: 24px;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(16px, 1.35vw, 22px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-sub {
+  margin-top: 3px;
+  font-size: clamp(11px, 0.85vw, 13px);
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dynamic Island–inspired Radio Capsule */
+.radio-capsule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 18px;
+  background: #0c0e12;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.35);
+  min-width: 265px;
+  max-width: 390px;
+}
+
+.radio-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 16px;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.radio-eq span {
+  display: block;
+  width: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  transition: height 0.25s ease, background-color 0.25s ease;
+}
+
+.radio-capsule.is-playing .radio-eq span {
+  background: var(--accent-green);
+  animation: eqBounce 1.1s ease-in-out infinite;
+}
+
+.radio-capsule.is-playing .radio-eq span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.radio-capsule.is-playing .radio-eq span:nth-child(3) {
+  animation-delay: 0.45s;
+}
+.radio-capsule.is-playing .radio-eq span:nth-child(4) {
+  animation-delay: 0.1s;
+}
+
+.radio-capsule.is-muted .radio-eq span {
+  background: var(--accent-gold);
+  animation: none;
+  height: 5px;
+}
+
+@keyframes eqBounce {
+  0%, 100% { height: 4px; }
+  50% { height: 15px; }
+}
+
+.radio-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.radio-station {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radio-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radio-vol-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+/* Clock & Dual Calendar Date Cluster */
+.clock-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.date-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.date-gregorian {
+  font-size: clamp(13px, 1vw, 15.5px);
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.date-hijri {
+  font-size: clamp(11.5px, 0.88vw, 13.5px);
+  font-weight: 600;
+  color: var(--accent-gold);
+  letter-spacing: 0.005em;
+}
+
+.clock-divider {
+  width: 1px;
+  height: 36px;
+  background: var(--border-subtle);
+}
+
+.clock-display {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.clock-hm {
+  font-size: clamp(30px, 2.75vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.clock-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.clock-sec {
+  font-size: clamp(12px, 1vw, 15px);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.clock-ampm {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-blue);
+  text-transform: uppercase;
+}
+
+/* ---------- Main 2-Column Workspace ---------- */
+.tv-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.82fr) minmax(350px, 1fr);
+  gap: 14px;
+}
+
+.col-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* ---------- Monthly Calendar Card ---------- */
+.calendar-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 14px;
+  gap: 10px;
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cal-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cal-month-title {
+  font-size: clamp(19px, 1.65vw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.cal-hijri-range {
+  font-size: clamp(12px, 0.95vw, 14px);
+  font-weight: 600;
+  color: var(--accent-gold);
+  background: var(--accent-gold-soft);
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+}
+
+.cal-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-2);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+}
+
+.cal-nav-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cal-nav-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 2px 0;
+}
+
+.cal-weekday.is-weekend {
+  color: var(--text-dim);
+}
+
+.cal-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 7px;
+}
+
+.cal-cell {
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: var(--radius-md);
+  padding: 7px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+  transition: background-color 0.15s ease;
+}
+
+.cal-cell.is-weekend {
+  background: #14181f;
+}
+
+.cal-cell.is-outside {
+  opacity: 0.34;
+}
+
+.cal-cell.is-today {
+  background: #1a2433;
+  box-shadow: inset 0 1px 0 rgba(59, 158, 255, 0.25);
+  border-color: rgba(59, 158, 255, 0.24);
+}
+
+.cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cell-greg {
+  font-size: clamp(13px, 1.05vw, 15.5px);
+  font-weight: 700;
+  color: var(--text-primary);
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.cal-cell.is-today .cell-greg {
+  background: var(--accent-blue);
+  color: #ffffff;
+}
+
+.cell-hijri {
+  font-size: clamp(10px, 0.78vw, 11.5px);
+  font-weight: 600;
+  color: rgba(229, 188, 110, 0.85);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.cell-hijri.is-first-hijri {
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+}
+
+.cell-events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cal-event-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 6px;
+  border-radius: 6px;
+  background: var(--cat-bg, var(--accent-blue-soft));
+  font-size: clamp(10px, 0.78vw, 11.5px);
+  line-height: 1.25;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.cal-event-bar {
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--cat-color, var(--accent-blue));
+  flex-shrink: 0;
+}
+
+.cal-event-time {
+  color: var(--cat-color, var(--accent-blue));
+  font-weight: 700;
+  font-size: 0.92em;
+  flex-shrink: 0;
+}
+
+.cal-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.cell-more {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-left: 4px;
+}
+
+/* ---------- Bottom Agenda Strip ---------- */
+.agenda-panel {
+  flex-shrink: 0;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 92px;
+  max-height: 108px;
+}
+
+.agenda-label-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 16px;
+  border-right: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  min-width: 138px;
+}
+
+.agenda-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.agenda-count {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.agenda-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.agenda-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.agenda-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agenda-time-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cat-color, var(--accent-blue));
+}
+
+.agenda-day-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.agenda-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agenda-card-loc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agenda-empty {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* ---------- Right Col 1: Waktu Solat Widget ---------- */
+.prayer-panel {
+  flex-shrink: 0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.widget-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.widget-sub-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  background: var(--accent-gold-soft);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.prayer-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.prayer-tile {
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  border-radius: var(--radius-md);
+  padding: 9px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.prayer-tile.is-next {
+  background: var(--accent-gold-soft);
+  border-color: rgba(229, 188, 110, 0.34);
+  box-shadow: inset 0 1px 0 rgba(229, 188, 110, 0.2);
+}
+
+.prayer-tile.is-current {
+  background: #1b222c;
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+.prayer-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.prayer-tile.is-next .prayer-name {
+  color: var(--accent-gold);
+}
+
+.prayer-time {
+  font-size: clamp(12px, 0.95vw, 14px);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ---------- Right Col 2: Kehadiran Staf ---------- */
+.attendance-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 15px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.attendance-ratio {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-green);
+  background: var(--accent-green-soft);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.attendance-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.att-stat {
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.att-stat-val {
+  font-size: clamp(18px, 1.45vw, 22px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--st-color, var(--text-primary));
+}
+
+.att-stat-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.staff-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.staff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.staff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: var(--radius-md);
+  padding: 9px 12px;
+}
+
+.staff-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.staff-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--st-color, var(--accent-green));
+  flex-shrink: 0;
+}
+
+.staff-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.staff-name {
+  font-size: clamp(12.5px, 0.96vw, 14px);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-detail {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--st-color, var(--accent-green));
+  background: var(--st-bg, var(--accent-green-soft));
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------- Right Col 3: Ruang Pengumuman ---------- */
+.notice-panel {
+  flex-shrink: 0;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 128px;
+}
+
+.notice-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notice-priority-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 9px;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.notice-priority-pill.prio-biasa {
+  color: var(--accent-blue);
+  background: var(--accent-blue-soft);
+}
+.notice-priority-pill.prio-penting {
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+}
+.notice-priority-pill.prio-segera {
+  color: var(--accent-coral);
+  background: var(--accent-coral-soft);
+}
+
+.notice-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.notice-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.notice-dot.is-active {
+  width: 16px;
+  border-radius: 99px;
+  background: var(--text-primary);
+}
+
+.notice-title {
+  font-size: clamp(13.5px, 1vw, 15px);
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.notice-body {
+  font-size: clamp(11.5px, 0.88vw, 13px);
+  color: var(--text-secondary);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Quiet Footer Status Strip ---------- */
+.tv-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green);
+}
+
+.live-dot.is-offline {
+  background: var(--accent-amber);
+}
+
+.footer-admin-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.footer-admin-link:hover {
+  color: var(--text-primary);
+}
+
+/* Responsive fallback for smaller/tablet screens */
+@media (max-width: 1100px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+  .tv-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+  .tv-header {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .clock-cluster {
+    justify-content: flex-start;
+  }
+  .tv-main {
+    grid-template-columns: 1fr;
+  }
+  .agenda-list {
+    grid-template-columns: 1fr;
+  }
+  .agenda-panel {
+    max-height: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .agenda-label-col {
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-right: 0;
+    padding-bottom: 8px;
+  }
+}

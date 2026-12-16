@@ -1,0 +1,111 @@
+/* ==========================================================================
+   AKPS BSI Office Dashboard — iOS / Pixel Dark Mode Design Tokens
+   Zero purple-on-dark, zero neon borders, Pi 3 GPU friendly layered graphite
+   ========================================================================== */
+
+:root {
+  /* Layered Obsidian & Graphite Surfaces */
+  --bg-canvas: #080a0d;
+  --bg-ambient: radial-gradient(ellipse 85% 48% at 50% -12%, rgba(205, 218, 238, 0.06), transparent 68%);
+  --surface-1: #12151a;
+  --surface-2: #181c23;
+  --surface-3: #1f242e;
+  --surface-hover: #262c38;
+
+  /* Hairline Neutral Borders & Tactile Specular Highlights */
+  --border-subtle: rgba(255, 255, 255, 0.065);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.075), 0 14px 32px rgba(0, 0, 0, 0.42);
+  --shadow-tile: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  /* Typography Ink Hierarchy */
+  --text-primary: #f5f7fa;
+  --text-secondary: #9aa4b4;
+  --text-muted: #657082;
+  --text-dim: #464f5e;
+
+  /* Refined Apple / Pixel Semantic Accents (No purple/violet) */
+  --accent-blue: #3b9eff;
+  --accent-blue-soft: rgba(59, 158, 255, 0.15);
+
+  --accent-gold: #e5bc6e;
+  --accent-gold-soft: rgba(229, 188, 110, 0.14);
+
+  --accent-green: #34c77b;
+  --accent-green-soft: rgba(52, 199, 123, 0.14);
+
+  --accent-amber: #f0ae3c;
+  --accent-amber-soft: rgba(240, 174, 60, 0.15);
+
+  --accent-coral: #f05d67;
+  --accent-coral-soft: rgba(240, 93, 103, 0.15);
+
+  --accent-sky: #38bdf8;
+  --accent-sky-soft: rgba(56, 189, 248, 0.14);
+
+  --accent-teal: #2dd4bf;
+  --accent-teal-soft: rgba(45, 212, 191, 0.14);
+
+  --accent-steel: #8ca6c9;
+  --accent-steel-soft: rgba(140, 166, 201, 0.15);
+
+  /* Radii (Apple Squircle proportions) */
+  --radius-xl: 22px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* Font Families */
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  background-image: var(--bg-ambient);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reusable elevated surface */
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+/* Status color utilities */
+.status-hadir { --st-color: var(--accent-green); --st-bg: var(--accent-green-soft); }
+.status-cuti { --st-color: var(--accent-amber); --st-bg: var(--accent-amber-soft); }
+.status-mc { --st-color: var(--accent-coral); --st-bg: var(--accent-coral-soft); }
+.status-luar { --st-color: var(--accent-sky); --st-bg: var(--accent-sky-soft); }
+.status-kursus { --st-color: var(--accent-teal); --st-bg: var(--accent-teal-soft); }
+.status-wfh { --st-color: var(--accent-steel); --st-bg: var(--accent-steel-soft); }
+.status-tidak_hadir { --st-color: var(--accent-coral); --st-bg: rgba(240, 93, 103, 0.12); }
+
+/* Calendar category accents */
+.cat-mesyuarat { --cat-color: var(--accent-blue); --cat-bg: var(--accent-blue-soft); }
+.cat-program { --cat-color: var(--accent-green); --cat-bg: var(--accent-green-soft); }
+.cat-tugasan { --cat-color: var(--accent-amber); --cat-bg: var(--accent-amber-soft); }
+.cat-penting { --cat-color: var(--accent-coral); --cat-bg: var(--accent-coral-soft); }
+.cat-cuti { --cat-color: var(--accent-gold); --cat-bg: var(--accent-gold-soft); }
+.cat-google { --cat-color: var(--accent-sky); --cat-bg: var(--accent-sky-soft); }

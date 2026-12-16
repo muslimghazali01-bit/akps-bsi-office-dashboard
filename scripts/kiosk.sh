@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ============================================================================
-# AKPS BSI Office Dashboard — Raspberry Pi 3 Chromium Kiosk Launcher
-# Compatible with Raspberry Pi OS Wayland (labwc) and X11
+# AKPS BSI Office Dashboard — Raspberry Pi 3 Kiosk Launcher
+# Supports Chromium AND Firefox on Raspberry Pi OS Wayland (labwc) & X11
 # ============================================================================
 set -euo pipefail
 
 DASHBOARD_URL="${DASHBOARD_URL:-http://127.0.0.1:8000}"
 
-# Avoid launching duplicate kiosk windows if both .desktop and labwc autostart trigger
-if pgrep -f "chromium.*${DASHBOARD_URL}" >/dev/null 2>&1; then
+# Avoid launching duplicate kiosk windows
+if pgrep -f "(chromium|firefox).*${DASHBOARD_URL}" >/dev/null 2>&1; then
   exit 0
 fi
 
@@ -35,38 +35,56 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ] && command -v unclutte
   unclutter -idle 2 -root >/dev/null 2>&1 &
 fi
 
-# Detect Chromium binary on Raspberry Pi OS (Bookworm/Trixie uses 'chromium')
+# Detect available browser (Chromium preferred, Firefox fallback for Pi 3 32-bit)
 BROWSER=""
+BROWSER_TYPE=""
 for bin in chromium chromium-browser google-chrome; do
   if command -v "$bin" >/dev/null 2>&1; then
     BROWSER="$bin"
+    BROWSER_TYPE="chromium"
     break
   fi
 done
 
 if [ -z "$BROWSER" ]; then
-  echo "RALAT: Chromium tidak dijumpai. Pasang dengan: sudo apt install -y chromium" >&2
+  for bin in firefox firefox-esr; do
+    if command -v "$bin" >/dev/null 2>&1; then
+      BROWSER="$bin"
+      BROWSER_TYPE="firefox"
+      break
+    fi
+  done
+fi
+
+if [ -z "$BROWSER" ]; then
+  echo "RALAT: Tiada browser (chromium atau firefox) dijumpai. Pasang dengan: sudo apt install -y chromium" >&2
   exit 1
 fi
 
-# Clear unclean crash flags so Chromium never shows "Restore pages?" popup on TV
-PREFS_FILE="$HOME/.config/chromium/Default/Preferences"
-if [ -f "$PREFS_FILE" ]; then
-  sed -i 's/"exited_cleanly":false/"exited_cleanly":true/' "$PREFS_FILE" || true
-  sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PREFS_FILE" || true
-fi
+if [ "$BROWSER_TYPE" = "chromium" ]; then
+  # Clear unclean crash flags so Chromium never shows "Restore pages?" popup on TV
+  PREFS_FILE="$HOME/.config/chromium/Default/Preferences"
+  if [ -f "$PREFS_FILE" ]; then
+    sed -i 's/"exited_cleanly":false/"exited_cleanly":true/' "$PREFS_FILE" || true
+    sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PREFS_FILE" || true
+  fi
 
-exec "$BROWSER" \
-  --kiosk \
-  --start-fullscreen \
-  --noerrdialogs \
-  --disable-infobars \
-  --no-first-run \
-  --password-store=basic \
-  --disable-session-crashed-bubble \
-  --disable-features=TranslateUI,CrashRecoveryBubble \
-  --disable-component-update \
-  --check-for-update-interval=31536000 \
-  --overscroll-history-navigation=0 \
-  --autoplay-policy=no-user-gesture-required \
-  "${DASHBOARD_URL}"
+  exec "$BROWSER" \
+    --kiosk \
+    --start-fullscreen \
+    --noerrdialogs \
+    --disable-infobars \
+    --no-first-run \
+    --password-store=basic \
+    --disable-session-crashed-bubble \
+    --disable-features=TranslateUI,CrashRecoveryBubble \
+    --disable-component-update \
+    --check-for-update-interval=31536000 \
+    --overscroll-history-navigation=0 \
+    --autoplay-policy=no-user-gesture-required \
+    "${DASHBOARD_URL}"
+else
+  # Firefox / Firefox-ESR native Wayland kiosk mode
+  export MOZ_ENABLE_WAYLAND=1
+  exec "$BROWSER" --kiosk "${DASHBOARD_URL}"
+fi

@@ -16,9 +16,14 @@ echo " Direktori : ${PROJECT_DIR}"
 echo " Pengguna  : ${CURRENT_USER}"
 echo "================================================================"
 
-echo "[1/6] Memasang pakej sistem (python3-venv, mpv, unclutter, x11-xserver-utils)..."
+echo "[1/6] Memasang pakej sistem (python3-venv, mpv, unclutter, x11-xserver-utils & browser)..."
 sudo apt-get update -y
 sudo apt-get install -y python3-venv python3-pip mpv curl unclutter x11-xserver-utils
+
+if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1 && ! command -v firefox >/dev/null 2>&1 && ! command -v firefox-esr >/dev/null 2>&1; then
+  echo "Tiada browser dijumpai — memasang Chromium (atau Firefox fallback)..."
+  sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser || sudo apt-get install -y firefox-esr
+fi
 
 echo "[2/6] Menetapkan zon masa Malaysia (Asia/Kuala_Lumpur)..."
 sudo timedatectl set-timezone Asia/Kuala_Lumpur || true
@@ -64,9 +69,8 @@ chmod +x "${PROJECT_DIR}/scripts/kiosk.sh"
 mkdir -p "${HOME}/.config/labwc"
 LABWC_AUTOSTART="${HOME}/.config/labwc/autostart"
 touch "${LABWC_AUTOSTART}"
-if ! grep -q "akps-bsi-office-dashboard/scripts/kiosk.sh" "${LABWC_AUTOSTART}" 2>/dev/null; then
-  echo "/bin/bash ${PROJECT_DIR}/scripts/kiosk.sh >> ${HOME}/akps-kiosk.log 2>&1 &" >> "${LABWC_AUTOSTART}"
-fi
+sed -i '/akps-bsi-office-dashboard\/scripts\/kiosk\.sh/d' "${LABWC_AUTOSTART}" || true
+echo "/bin/bash ${PROJECT_DIR}/scripts/kiosk.sh >> ${HOME}/akps-kiosk.log 2>&1 &" >> "${LABWC_AUTOSTART}"
 
 # Also write XDG autostart .desktop fallback for X11 sessions
 AUTOSTART_DIR="${HOME}/.config/autostart"

@@ -39,8 +39,10 @@ body {
 }
 
 .brand-emblem {
-  width: 46px;
-  height: 46px;
+  height: 48px;
+  min-width: 48px;
+  max-width: 112px;
+  padding: 0 6px;
   border-radius: 14px;
   background: linear-gradient(155deg, #252c38 0%, #171b22 100%);
   border: 1px solid rgba(229, 188, 110, 0.28);
@@ -50,11 +52,27 @@ body {
   justify-content: center;
   flex-shrink: 0;
   color: var(--accent-gold);
+  overflow: hidden;
+}
+
+.brand-emblem.has-logo {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-subtle);
+  padding: 4px 7px;
 }
 
 .brand-emblem svg {
   width: 24px;
   height: 24px;
+}
+
+.brand-logo-img {
+  max-height: 40px;
+  max-width: 98px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-text {

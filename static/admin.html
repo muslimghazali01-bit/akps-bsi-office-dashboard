@@ -352,6 +352,26 @@
                 <label for="set-azan-mins">Tempoh Senyap Azan (Minit)</label>
                 <input id="set-azan-mins" type="number" min="1" max="20" value="5" />
               </div>
+              <div class="field col-12" style="margin-top:6px;">
+                <label>Logo Unit / Agensi (Dipaparkan di sebelah nama unit pada TV)</label>
+                <div class="toggle-row" style="flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:14px;">
+                    <div id="admin-logo-preview-box" style="width:56px;height:56px;border-radius:14px;background:var(--surface-3);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;">
+                      <img id="admin-logo-preview" alt="Pratonton Logo" style="max-width:48px;max-height:48px;object-fit:contain;display:none;" />
+                      <span id="admin-logo-empty" style="font-size:11px;color:var(--text-muted);font-weight:600;">Tiada</span>
+                    </div>
+                    <div>
+                      <div class="toggle-info-title">Muat Naik Logo Rasmi</div>
+                      <div class="toggle-info-sub">Format PNG (latar telus disyorkan), JPG, WebP atau SVG (maks 2MB).</div>
+                    </div>
+                  </div>
+                  <div class="btn-row">
+                    <input id="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" />
+                    <button id="btn-upload-logo" class="btn btn-primary btn-sm" type="button">Pilih &amp; Muat Naik Logo</button>
+                    <button id="btn-reset-logo" class="btn btn-danger btn-sm" type="button">Padam Logo</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 

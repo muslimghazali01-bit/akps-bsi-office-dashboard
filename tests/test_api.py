@@ -216,6 +216,26 @@ class TestAKPSDashboard(unittest.TestCase):
         hy, hm, hd = gregorian_to_hijri_fallback(date(2026, 12, 16))
         self.assertEqual(hy, 1448)
 
+    def test_logo_upload_and_delete(self) -> None:
+        # 1x1 transparent PNG
+        tiny_png_b64 = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+        )
+        status, up = self._req("/api/logo", "POST", {"data_url": tiny_png_b64})
+        self.assertEqual(status, 200)
+        self.assertTrue(up["uploaded"])
+        self.assertTrue(up["logo_url"].startswith("/api/logo?v="))
+
+        # Retrieve uploaded logo
+        with urllib.request.urlopen(f"{self.base_url}/api/logo", timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers.get("Content-Type"), "image/png")
+
+        status, deleted = self._req("/api/logo", "DELETE")
+        self.assertEqual(status, 200)
+        self.assertTrue(deleted["deleted"])
+
 
 if __name__ == "__main__":
     unittest.main()

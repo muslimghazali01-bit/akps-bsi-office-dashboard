@@ -1,8 +1,10 @@
 """FastAPI application for AKPS BSI Office Dashboard (TV Kiosk + PC Admin Control Panel)."""
 
 import asyncio
+import base64
 import os
 import platform
+import re
 import socket
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -20,6 +22,7 @@ from app.calendar_service import (
     sync_google_ical_feeds,
 )
 from app.database import (
+    DATA_DIR,
     MYT,
     get_all_settings,
     get_db,
@@ -36,6 +39,14 @@ from app.zones import JAKIM_ZONES
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
+BUNDLED_LOGO_DIR = STATIC_DIR / "img"
+LOGO_MIME_TO_EXT = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/svg+xml": ".svg",
+}
+LOGO_EXT_TO_MIME = {v: k for k, v in LOGO_MIME_TO_EXT.items()}
 
 VALID_STAFF_STATUSES = {
     "hadir",
@@ -373,7 +384,7 @@ async def get_bootstrap(
     today = get_today_myt()
     y = year or today.year
     m = month or today.month
-    settings = get_all_settings()
+    settings = _settings_with_logo()
     zone = settings.get("prayer_zone", "JHR02")
 
     prayer_today = await asyncio.to_thread(get_today_prayer_summary, zone)
@@ -767,15 +778,94 @@ async def api_list_zones() -> Dict[str, Any]:
     return {"zones": JAKIM_ZONES}
 
 
+def _find_logo_path() -> Optional[Path]:
+    """Return active logo file path (custom uploaded in DATA_DIR takes priority over repo-bundled static/img/office-logo.*)."""
+    for directory in (DATA_DIR, BUNDLED_LOGO_DIR):
+        for ext in (".png", ".webp", ".jpg", ".jpeg", ".svg"):
+            candidate = directory / f"office-logo{ext}"
+            if candidate.exists() and candidate.is_file():
+                return candidate
+    return None
+
+
+def _settings_with_logo() -> Dict[str, str]:
+    settings = get_all_settings()
+    logo_path = _find_logo_path()
+    if logo_path:
+        mtime = int(logo_path.stat().st_mtime)
+        settings["logo_url"] = f"/api/logo?v={mtime}"
+    else:
+        settings["logo_url"] = ""
+    return settings
+
+
+class LogoUploadPayload(BaseModel):
+    data_url: str = Field(..., min_length=20)
+
+
+@app.get("/api/logo", include_in_schema=False)
+async def api_get_logo() -> Response:
+    logo_path = _find_logo_path()
+    if not logo_path:
+        raise HTTPException(status_code=404, detail="Logo belum ditetapkan.")
+    ext = logo_path.suffix.lower()
+    mime = LOGO_EXT_TO_MIME.get(".jpg" if ext == ".jpeg" else ext, "image/png")
+    return Response(
+        content=logo_path.read_bytes(),
+        media_type=mime,
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.post("/api/logo")
+async def api_upload_logo(payload: LogoUploadPayload) -> Dict[str, Any]:
+    match = re.match(r"^data:(image/(?:png|jpeg|webp|svg\+xml));base64,(.+)$", payload.data_url.strip(), re.DOTALL)
+    if not match:
+        raise HTTPException(status_code=400, detail="Format logo tidak disokong. Gunakan PNG, JPG, WebP atau SVG.")
+    mime, b64_data = match.groups()
+    try:
+        raw = base64.b64decode(b64_data, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Data gambar logo tidak sah.")
+    if len(raw) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Saiz fail logo melebihi had 2MB.")
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    for old_ext in (".png", ".webp", ".jpg", ".jpeg", ".svg"):
+        old_file = DATA_DIR / f"office-logo{old_ext}"
+        if old_file.exists():
+            old_file.unlink()
+
+    ext = LOGO_MIME_TO_EXT[mime]
+    target = DATA_DIR / f"office-logo{ext}"
+    target.write_bytes(raw)
+
+    settings = _settings_with_logo()
+    broker.broadcast("settings_updated", {"settings": settings})
+    return {"uploaded": True, "logo_url": settings["logo_url"]}
+
+
+@app.delete("/api/logo")
+async def api_delete_logo() -> Dict[str, Any]:
+    for old_ext in (".png", ".webp", ".jpg", ".jpeg", ".svg"):
+        old_file = DATA_DIR / f"office-logo{old_ext}"
+        if old_file.exists():
+            old_file.unlink()
+    settings = _settings_with_logo()
+    broker.broadcast("settings_updated", {"settings": settings})
+    return {"deleted": True, "logo_url": settings["logo_url"]}
+
+
 @app.get("/api/settings")
 async def api_get_settings() -> Dict[str, str]:
-    return get_all_settings()
+    return _settings_with_logo()
 
 
 @app.put("/api/settings")
 async def api_update_settings(payload: SettingsPayload) -> Dict[str, Any]:
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
-    updated = set_settings_bulk(updates)
+    set_settings_bulk(updates)
+    updated = _settings_with_logo()
     ical_result = None
     if "google_ical_urls" in updates:
         ical_result = await asyncio.to_thread(sync_google_ical_feeds)

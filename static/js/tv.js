@@ -168,6 +168,27 @@
     const s = state.settings;
     if (s.office_name) $("office-name").textContent = s.office_name;
     if (s.office_subtitle) $("office-subtitle").textContent = s.office_subtitle;
+
+    const emblem = $("brand-emblem");
+    const img = $("office-logo");
+    const fallback = $("office-logo-fallback");
+    if (s.logo_url && img && emblem && fallback) {
+      img.onload = () => {
+        img.style.display = "block";
+        fallback.style.display = "none";
+        emblem.classList.add("has-logo");
+      };
+      img.onerror = () => {
+        img.style.display = "none";
+        fallback.style.display = "block";
+        emblem.classList.remove("has-logo");
+      };
+      img.src = s.logo_url;
+    } else if (img && emblem && fallback) {
+      img.style.display = "none";
+      fallback.style.display = "block";
+      emblem.classList.remove("has-logo");
+    }
   }
 
   function renderRadio(r) {

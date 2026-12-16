@@ -706,7 +706,64 @@
     $("gcal-sync-status").textContent = s.last_ical_sync
       ? `Sync terakhir Google Calendar: ${s.last_ical_sync}`
       : "Mod Hybrid sedia (masukkan pautan .ics di tab Tetapan jika ingin sync Google Calendar)";
+
+    renderAdminLogoPreview(s.logo_url || "");
   }
+
+  function renderAdminLogoPreview(url) {
+    const img = $("admin-logo-preview");
+    const empty = $("admin-logo-empty");
+    if (!img || !empty) return;
+    if (url) {
+      img.onload = () => {
+        img.style.display = "block";
+        empty.style.display = "none";
+      };
+      img.onerror = () => {
+        img.style.display = "none";
+        empty.style.display = "inline";
+      };
+      img.src = url;
+    } else {
+      img.style.display = "none";
+      empty.style.display = "inline";
+    }
+  }
+
+  $("btn-upload-logo").addEventListener("click", () => $("logo-file-input").click());
+
+  $("logo-file-input").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showToast("Saiz fail logo mesti di bawah 2MB.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await api("/api/logo", "POST", { data_url: reader.result });
+        renderAdminLogoPreview(res.logo_url || "");
+        showToast("Logo unit dikemaskini di skrin TV!");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $("btn-reset-logo").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/logo", "DELETE");
+      renderAdminLogoPreview(res.logo_url || "");
+      showToast("Logo tersuai dipadam.");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
 
   async function loadSystemInfo() {
     try {

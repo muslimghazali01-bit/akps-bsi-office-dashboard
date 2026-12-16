@@ -185,30 +185,43 @@ def init_db() -> None:
                 DEFAULT_RADIO_STATIONS,
             )
 
+        today = get_today_myt()
+        iso = lambda d: d.isoformat()
+
+        default_staff_20 = [
+            ("En. Ahmad Faizal", "Ketua Unit Korporat", "hadir", "", "", "", 1),
+            ("Pn. Nurul Ain", "Pegawai Komunikasi", "hadir", "Meja Media", "", "", 2),
+            ("En. Muhammad Haziq", "Penolong Pegawai Media", "luar", "Liputan Laluan Bas BSI", iso(today), iso(today), 3),
+            ("Cik Siti Aisyah", "Pereka Grafik & Digital", "hadir", "", "", "", 4),
+            ("En. Khairul Anuar", "Jurufoto & Videografi", "kursus", "Bengkel Media Rasmi", iso(today), iso(today + timedelta(days=1)), 5),
+            ("Pn. Farah Nadia", "Pembantu Tadbir", "cuti", "Cuti Rehat", iso(today), iso(today + timedelta(days=2)), 6),
+            ("En. Syafiq Hakim", "Pegawai Perhubungan Awam", "mc", "Klinik Kesihatan", iso(today), iso(today), 7),
+            ("Cik Nur Izzati", "Penyelaras Sosial Media", "hadir", "", "", "", 8),
+            ("En. Mohd Azlan", "Pegawai Protokol", "ctr", "Cuti Tanpa Rekod", iso(today), iso(today), 9),
+            ("Pn. Siti Hajar", "Pegawai Penerbitan", "hadir", "", "", "", 10),
+            ("En. Amirul Mukminin", "Juruteknik Audio Visual", "hadir", "", "", "", 11),
+            ("Cik Nurul Syuhada", "Pegawai Pengurusan Acara", "hadir", "", "", "", 12),
+            ("En. Zulkifli Razak", "Penolong Pegawai Korporat", "hadir", "", "", "", 13),
+            ("Pn. Rozita Othman", "Pembantu Tadbir Kanan", "hadir", "", "", "", 14),
+            ("En. Hafizuddin Salleh", "Jurufoto Rasmi", "hadir", "", "", "", 15),
+            ("Cik Aina Sofea", "Penyelaras Kandungan", "hadir", "", "", "", 16),
+            ("En. Firdaus Ismail", "Pegawai Aduan Awam", "hadir", "", "", "", 17),
+            ("Pn. Norazlina Hassan", "Pegawai Khidmat Pelanggan", "hadir", "", "", "", 18),
+            ("En. Danial Hakim", "Pembantu Media Digital", "hadir", "", "", "", 19),
+            ("Cik Batrisyia Iman", "Pembantu Komunikasi", "hadir", "", "", "", 20),
+        ]
+
         # Seed initial starter content ONLY on very first run (tracked by setting)
         seeded = conn.execute(
             "SELECT value FROM settings WHERE key = '_initial_seeded'"
         ).fetchone()
         if not seeded:
-            today = get_today_myt()
-            iso = lambda d: d.isoformat()
-
-            sample_staff = [
-                ("En. Ahmad Faizal", "Ketua Unit Korporat", "hadir", "", "", "", 1),
-                ("Pn. Nurul Ain", "Pegawai Komunikasi", "hadir", "Meja Media", "", "", 2),
-                ("En. Muhammad Haziq", "Penolong Pegawai Media", "luar", "Liputan Laluan Bas BSI", iso(today), iso(today), 3),
-                ("Cik Siti Aisyah", "Pereka Grafik & Digital", "hadir", "", "", "", 4),
-                ("En. Khairul Anuar", "Jurufoto & Videografi", "kursus", "Bengkel Media Rasmi", iso(today), iso(today + timedelta(days=1)), 5),
-                ("Pn. Farah Nadia", "Pembantu Tadbir", "cuti", "Cuti Rehat", iso(today), iso(today + timedelta(days=2)), 6),
-                ("En. Syafiq Hakim", "Pegawai Perhubungan Awam", "mc", "Klinik Kesihatan", iso(today), iso(today), 7),
-                ("Cik Nur Izzati", "Penyelaras Sosial Media", "hadir", "", "", "", 8),
-            ]
             conn.executemany(
                 """
                 INSERT INTO staff (name, role, status, note, leave_start, leave_end, sort_order)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                sample_staff,
+                default_staff_20,
             )
 
             sample_tasks = [
@@ -238,7 +251,7 @@ def init_db() -> None:
                 ),
                 (
                     "Kemaskini Kehadiran & Pergerakan",
-                    "Sila maklumkan pergerakan tugas luar, cuti rehat atau MC kepada pentadbir unit untuk paparan papan maklumat harian AKPS BSI.",
+                    "Sila maklumkan pergerakan tugas luar, cuti rehat, cuti tanpa rekod (CTR) atau MC kepada pentadbir unit untuk paparan papan maklumat harian AKPS BSI.",
                     "biasa",
                     1,
                     "",
@@ -255,6 +268,38 @@ def init_db() -> None:
             conn.execute(
                 "INSERT OR REPLACE INTO settings (key, value) VALUES ('_initial_seeded', '1')"
             )
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('_staff_expanded_20', '1')"
+            )
+        else:
+            # One-time safe top-up for existing installations upgrading from 8 -> 20 staff
+            expanded = conn.execute(
+                "SELECT value FROM settings WHERE key = '_staff_expanded_20'"
+            ).fetchone()
+            if not expanded:
+                existing_count = conn.execute("SELECT COUNT(*) FROM staff").fetchone()[0]
+                if existing_count < 20:
+                    existing_names = {
+                        r["name"] for r in conn.execute("SELECT name FROM staff").fetchall()
+                    }
+                    to_add = [s for s in default_staff_20 if s[0] not in existing_names]
+                    needed = 20 - existing_count
+                    batch = to_add[:needed]
+                    # If custom names overlapped, fill any remainder cleanly
+                    idx = existing_count + len(batch) + 1
+                    while len(batch) < needed:
+                        batch.append((f"Pegawai UKK {idx}", "Unit Komunikasi dan Korporat", "hadir", "", "", "", idx))
+                        idx += 1
+                    conn.executemany(
+                        """
+                        INSERT INTO staff (name, role, status, note, leave_start, leave_end, sort_order)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        batch,
+                    )
+                conn.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES ('_staff_expanded_20', '1')"
+                )
 
 
 def get_all_settings() -> Dict[str, str]:

@@ -51,6 +51,7 @@ LOGO_EXT_TO_MIME = {v: k for k, v in LOGO_MIME_TO_EXT.items()}
 VALID_STAFF_STATUSES = {
     "hadir",
     "cuti",
+    "ctr",
     "mc",
     "luar",
     "kursus",

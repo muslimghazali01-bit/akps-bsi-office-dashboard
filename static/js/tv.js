@@ -20,6 +20,7 @@
   const STATUS_META = {
     hadir: { label: "Hadir", cls: "status-hadir" },
     cuti: { label: "Cuti", cls: "status-cuti" },
+    ctr: { label: "CTR", cls: "status-ctr" },
     mc: { label: "MC", cls: "status-mc" },
     luar: { label: "Tugas Luar", cls: "status-luar" },
     kursus: { label: "Kursus", cls: "status-kursus" },
@@ -354,28 +355,35 @@
     const counts = att.counts || {};
     const hadir = counts.hadir || 0;
     const cuti = counts.cuti || 0;
+    const ctr = counts.ctr || 0;
     const mc = counts.mc || 0;
     const other = (counts.luar || 0) + (counts.kursus || 0) + (counts.wfh || 0) + (counts.tidak_hadir || 0);
 
     $("attendance-ratio").textContent = `${hadir} / ${att.total || 0} Hadir`;
     $("stat-hadir").textContent = hadir;
     $("stat-cuti").textContent = cuti;
+    if ($("stat-ctr")) $("stat-ctr").textContent = ctr;
     $("stat-mc").textContent = mc;
     $("stat-luar").textContent = other;
 
     const items = att.items || [];
+    const listEl = $("staff-list");
     if (items.length === 0) {
-      $("staff-list").innerHTML = `<div class="agenda-empty" style="padding:12px">Tiada senarai staf. Tambah staf melalui Panel Admin PC.</div>`;
+      listEl.classList.remove("is-dense");
+      listEl.innerHTML = `<div class="agenda-empty" style="padding:12px">Tiada senarai staf. Tambah staf melalui Panel Admin PC.</div>`;
       return;
     }
 
-    // Sort: non-hadir alerts highlighted neatly or keep natural sort_order
-    $("staff-list").innerHTML = items
+    listEl.classList.toggle("is-dense", items.length > 10);
+
+    listEl.innerHTML = items
       .map((st) => {
         const meta = STATUS_META[st.status] || STATUS_META.hadir;
         let detail = st.role || "";
         if (st.note) {
           detail = st.note;
+        } else if (st.status === "ctr") {
+          detail = "Cuti Tanpa Rekod";
         }
         if (st.status !== "hadir" && st.leave_start && st.leave_end && st.leave_end !== st.leave_start) {
           const rng = `${formatShortDate(st.leave_start)} – ${formatShortDate(st.leave_end)}`;

@@ -727,8 +727,8 @@ body {
 
 .attendance-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -736,14 +736,14 @@ body {
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 8px 10px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .att-stat-val {
-  font-size: clamp(18px, 1.45vw, 22px);
+  font-size: clamp(16px, 1.35vw, 20px);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -751,9 +751,10 @@ body {
 }
 
 .att-stat-label {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .staff-viewport {
@@ -769,28 +770,45 @@ body {
   gap: 7px;
 }
 
+.staff-list.is-dense {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5.5px;
+}
+
 .staff-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: var(--radius-md);
   padding: 9px 12px;
+  min-width: 0;
+}
+
+.staff-list.is-dense .staff-row {
+  padding: 6px 9px;
+  border-radius: 10px;
+  gap: 6px;
 }
 
 .staff-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
   flex: 1;
 }
 
+.staff-list.is-dense .staff-left {
+  gap: 7px;
+}
+
 .staff-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--st-color, var(--accent-green));
   flex-shrink: 0;
@@ -811,12 +829,22 @@ body {
   text-overflow: ellipsis;
 }
 
+.staff-list.is-dense .staff-name {
+  font-size: clamp(11px, 0.78vw, 12.5px);
+  line-height: 1.2;
+}
+
 .staff-detail {
   font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.staff-list.is-dense .staff-detail {
+  font-size: clamp(9.5px, 0.65vw, 10.5px);
+  line-height: 1.15;
 }
 
 .staff-pill {
@@ -828,6 +856,11 @@ body {
   border-radius: var(--radius-pill);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.staff-list.is-dense .staff-pill {
+  font-size: 10px;
+  padding: 3px 7px;
 }
 
 /* ---------- Right Col 3: Ruang Pengumuman ---------- */

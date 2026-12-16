@@ -10,6 +10,7 @@
   const STATUS_OPTIONS = [
     { key: "hadir", label: "Hadir", cls: "status-hadir" },
     { key: "cuti", label: "Cuti", cls: "status-cuti" },
+    { key: "ctr", label: "Cuti Tanpa Rekod (CTR)", cls: "status-ctr" },
     { key: "mc", label: "MC", cls: "status-mc" },
     { key: "luar", label: "Tugas Luar", cls: "status-luar" },
     { key: "kursus", label: "Kursus", cls: "status-kursus" },
@@ -236,12 +237,17 @@
 
   function renderStaff() {
     $("admin-staff-count").textContent = state.staff.length;
-    if (state.staff.length === 0) {
-      $("staff-admin-list").innerHTML = `<div class="card-sub">Tiada senarai staf. Tambah staf di bawah.</div>`;
+    const q = ($("staff-search")?.value || "").trim().toLowerCase();
+    const filtered = state.staff.filter(
+      (st) => !q || st.name.toLowerCase().includes(q) || (st.role || "").toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      $("staff-admin-list").innerHTML = `<div class="card-sub">Tiada pegawai ditemui.</div>`;
       return;
     }
 
-    $("staff-admin-list").innerHTML = state.staff
+    $("staff-admin-list").innerHTML = filtered
       .map((st) => {
         const pills = STATUS_OPTIONS.map(
           (opt) => `
@@ -260,11 +266,20 @@
                 <div class="list-row-title">${escapeHtml(st.name)}</div>
                 <div class="list-row-meta">${escapeHtml(st.role || "Unit Komunikasi dan Korporat")}</div>
               </div>
-              <button class="btn btn-sm btn-danger" type="button" data-del-staff="${st.id}">Padam</button>
+              <div class="btn-row">
+                <button class="btn btn-sm" type="button" data-toggle-edit-staff="${st.id}">Edit Nama</button>
+                <button class="btn btn-sm btn-danger" type="button" data-del-staff="${st.id}">Padam</button>
+              </div>
+            </div>
+            <div class="js-staff-edit-box staff-note-bar" style="display:none;">
+              <input type="text" class="js-edit-staff-name" placeholder="Nama penuh pegawai" value="${escapeHtml(st.name)}" />
+              <input type="text" class="js-edit-staff-role" placeholder="Jawatan / Bahagian" value="${escapeHtml(st.role || "")}" />
+              <input type="number" class="js-edit-staff-order" title="Susunan" min="1" max="999" value="${st.sort_order ?? 10}" />
+              <button class="btn btn-sm btn-success" type="button" data-save-staff-profile="${st.id}">Simpan Nama</button>
             </div>
             <div class="staff-status-pills">${pills}</div>
             <div class="staff-note-bar">
-              <input type="text" class="js-staff-note" placeholder="Catatan ringkas (cth: Lokasi tugas luar / klinik)" value="${escapeHtml(st.note || "")}" />
+              <input type="text" class="js-staff-note" placeholder="Catatan ringkas (cth: Lokasi tugas luar / klinik / CTR)" value="${escapeHtml(st.note || "")}" />
               <input type="date" class="js-staff-start" title="Tarikh mula cuti/tugas" value="${escapeHtml(st.leave_start || "")}" />
               <input type="date" class="js-staff-end" title="Tarikh tamat cuti/tugas" value="${escapeHtml(st.leave_end || "")}" />
               <button class="btn btn-sm btn-primary" type="button" data-save-staff-note="${st.id}">Simpan Nota</button>
@@ -274,6 +289,8 @@
       .join("");
   }
 
+  $("staff-search")?.addEventListener("input", renderStaff);
+
   async function loadStaff() {
     const res = await api("/api/staff");
     state.staff = res.items || [];
@@ -281,6 +298,46 @@
   }
 
   $("staff-admin-list").addEventListener("click", async (e) => {
+    const toggleEditBtn = e.target.closest("[data-toggle-edit-staff]");
+    if (toggleEditBtn) {
+      const card = toggleEditBtn.closest("[data-staff-card]");
+      const box = card.querySelector(".js-staff-edit-box");
+      if (box) {
+        const showing = box.style.display !== "none";
+        box.style.display = showing ? "none" : "grid";
+        toggleEditBtn.textContent = showing ? "Edit Nama" : "Tutup";
+      }
+      return;
+    }
+
+    const saveProfileBtn = e.target.closest("[data-save-staff-profile]");
+    if (saveProfileBtn) {
+      const id = Number(saveProfileBtn.dataset.saveStaffProfile);
+      const st = state.staff.find((x) => x.id === id);
+      const card = saveProfileBtn.closest("[data-staff-card]");
+      const newName = card.querySelector(".js-edit-staff-name").value.trim();
+      if (!newName) {
+        showToast("Nama pegawai tidak boleh kosong.");
+        return;
+      }
+      try {
+        await api(`/api/staff/${id}`, "PUT", {
+          name: newName,
+          role: card.querySelector(".js-edit-staff-role").value.trim(),
+          sort_order: parseInt(card.querySelector(".js-edit-staff-order").value || "10", 10),
+          status: st ? st.status : "hadir",
+          note: card.querySelector(".js-staff-note").value.trim(),
+          leave_start: card.querySelector(".js-staff-start").value,
+          leave_end: card.querySelector(".js-staff-end").value,
+        });
+        showToast("Maklumat pegawai dikemaskini di TV.");
+        await loadStaff();
+      } catch (err) {
+        showToast(err.message);
+      }
+      return;
+    }
+
     const statusBtn = e.target.closest("[data-staff-status]");
     if (statusBtn) {
       const id = Number(statusBtn.dataset.staffStatus);

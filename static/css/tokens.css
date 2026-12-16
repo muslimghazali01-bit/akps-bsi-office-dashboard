@@ -37,6 +37,9 @@
   --accent-amber: #f0ae3c;
   --accent-amber-soft: rgba(240, 174, 60, 0.15);
 
+  --accent-orange: #fb923c;
+  --accent-orange-soft: rgba(251, 146, 60, 0.16);
+
   --accent-coral: #f05d67;
   --accent-coral-soft: rgba(240, 93, 103, 0.15);
 
@@ -96,6 +99,7 @@ body {
 /* Status color utilities */
 .status-hadir { --st-color: var(--accent-green); --st-bg: var(--accent-green-soft); }
 .status-cuti { --st-color: var(--accent-amber); --st-bg: var(--accent-amber-soft); }
+.status-ctr { --st-color: var(--accent-orange); --st-bg: var(--accent-orange-soft); }
 .status-mc { --st-color: var(--accent-coral); --st-bg: var(--accent-coral-soft); }
 .status-luar { --st-color: var(--accent-sky); --st-bg: var(--accent-sky-soft); }
 .status-kursus { --st-color: var(--accent-teal); --st-bg: var(--accent-teal-soft); }

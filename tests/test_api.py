@@ -70,6 +70,8 @@ class TestAKPSDashboard(unittest.TestCase):
         self.assertEqual(data["settings"]["office_name"], "UNIT KOMUNIKASI DAN KORPORAT")
         self.assertEqual(data["settings"]["prayer_zone"], "JHR02")
         self.assertGreaterEqual(len(data["radio"]["stations"]), 25)
+        self.assertEqual(data["attendance"]["total"], 20)
+        self.assertIn("ctr", data["attendance"]["counts"])
         self.assertEqual(len(data["prayer"]["times"]), 6)
         self.assertTrue(data["prayer"]["hijri_full"].endswith("H"))
         self.assertGreaterEqual(len(data["calendar"]["cells"]), 35)
@@ -129,11 +131,11 @@ class TestAKPSDashboard(unittest.TestCase):
         status, changed = self._req(
             f"/api/staff/{sid}/status",
             "POST",
-            {"status": "mc", "note": "Klinik JB", "leave_start": "2026-12-16", "leave_end": "2026-12-17"},
+            {"status": "ctr", "note": "Cuti Tanpa Rekod (Urusan Keluarga)", "leave_start": "2026-12-16", "leave_end": "2026-12-17"},
         )
         self.assertEqual(status, 200)
-        self.assertEqual(changed["status"], "mc")
-        self.assertEqual(changed["note"], "Klinik JB")
+        self.assertEqual(changed["status"], "ctr")
+        self.assertEqual(changed["note"], "Cuti Tanpa Rekod (Urusan Keluarga)")
 
         status, deleted = self._req(f"/api/staff/{sid}", "DELETE")
         self.assertEqual(status, 200)

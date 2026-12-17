@@ -781,11 +781,12 @@ body {
   color: var(--text-primary);
 }
 
-/* ---------- Right Col 2: Kehadiran Staf (3 Rows Visible + Smooth Auto-Scroll) ---------- */
+/* ---------- Right Col 2: Kehadiran Staf (Expanded Scrolling Viewport) ---------- */
 .attendance-panel {
   --staff-row-h: 56px;
   --staff-gap: 8px;
-  flex: 0 0 auto;
+  flex: 1;
+  min-height: 0;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -834,8 +835,8 @@ body {
 }
 
 .staff-viewport {
-  height: calc(var(--staff-row-h) * 3 + var(--staff-gap) * 2);
-  flex: 0 0 auto;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
@@ -912,14 +913,14 @@ body {
   flex-shrink: 0;
 }
 
-/* ---------- Right Col 3: Ruang Pengumuman (Expanded Prominent Notice Board) ---------- */
+/* ---------- Right Col 3: Ruang Pengumuman (Balanced Compact Notice Board) ---------- */
 .notice-panel {
-  flex: 1;
-  min-height: 0;
-  padding: 20px 22px 16px;
+  flex: 0 0 clamp(210px, 22.5vh, 250px);
+  height: clamp(210px, 22.5vh, 250px);
+  padding: 16px 20px 13px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .notice-header-right {
@@ -971,7 +972,7 @@ body {
 }
 
 .notice-title {
-  font-size: clamp(19px, 1.5vw, 25px);
+  font-size: clamp(17px, 1.35vw, 22px);
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.02em;
@@ -987,20 +988,20 @@ body {
 }
 
 .notice-body {
-  font-size: clamp(15px, 1.15vw, 19px);
+  font-size: clamp(14px, 1.05vw, 17px);
   color: #cbd5e1;
-  line-height: 1.65;
+  line-height: 1.55;
   white-space: pre-line;
 }
 
 .notice-meta {
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
   flex-shrink: 0;
@@ -1078,5 +1079,12 @@ body {
     border-bottom: 1px solid var(--border-subtle);
     padding-right: 0;
     padding-bottom: 8px;
+  }
+  .staff-viewport {
+    max-height: 360px;
+  }
+  .notice-panel {
+    flex: 0 0 auto;
+    height: auto;
   }
 }

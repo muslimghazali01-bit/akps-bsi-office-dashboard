@@ -116,15 +116,41 @@ def list_pipewire_sinks() -> List[Dict[str, Any]]:
     return _parse_wpctl_status(out)
 
 
+def _get_sink_node_name(sink_id: int) -> str:
+    """Read PipeWire node.name for a sink id via `wpctl inspect`."""
+    if not shutil.which("wpctl"):
+        return ""
+    try:
+        out = subprocess.check_output(
+            ["wpctl", "inspect", str(sink_id)],
+            env=_build_audio_env(),
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            text=True,
+        )
+        m = re.search(r'node\.name\s*=\s*"([^"]+)"', out)
+        return m.group(1).strip() if m else ""
+    except Exception:
+        return ""
+
+
 def set_pipewire_sink(sink_id: int) -> bool:
-    """Switch active PipeWire default output (e.g. HDMI or 3.5mm Jack) and unmute at 100%."""
+    """Switch active PipeWire default output (e.g. HDMI or 3.5mm Jack), unmute at 100%, and sync Pulse/mpv."""
     if not shutil.which("wpctl"):
         return False
     env = _build_audio_env()
     try:
+        node_name = _get_sink_node_name(sink_id)
         subprocess.run(["wpctl", "set-default", str(sink_id)], env=env, check=True, timeout=3)
         subprocess.run(["wpctl", "set-mute", str(sink_id), "0"], env=env, check=False, timeout=3)
         subprocess.run(["wpctl", "set-volume", str(sink_id), "1.0"], env=env, check=False, timeout=3)
+        if node_name:
+            set_setting("radio_sink_node", node_name)
+            if shutil.which("pactl"):
+                subprocess.run(["pactl", "set-default-sink", node_name], env=env, check=False, timeout=3)
+                subprocess.run(["pactl", "set-sink-mute", node_name, "0"], env=env, check=False, timeout=3)
+                subprocess.run(["pactl", "set-sink-volume", node_name, "100%"], env=env, check=False, timeout=3)
+        time.sleep(0.25)
         return True
     except Exception:
         return False
@@ -171,8 +197,16 @@ class RadioController:
         mode = get_setting("radio_audio_mode", "mpv")
         self._audio_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
 
+    def _audio_env_with_sink(self) -> Dict[str, str]:
+        env = _build_audio_env()
+        sink_node = get_setting("radio_sink_node", "").strip()
+        if sink_node:
+            env["PULSE_SINK"] = sink_node
+        return env
+
     def _base_mpv_args(self) -> List[str]:
         assert self._mpv_bin is not None
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
         cmd = [
             self._mpv_bin,
             "--no-config",
@@ -183,7 +217,8 @@ class RadioController:
             "--audio-display=no",
             "--no-sub",
             "--ytdl=no",
-            "--ao=pipewire,pulse,alsa",
+            f"--log-file={MPV_LOG_PATH}",
+            "--ao=pulse,pipewire,alsa",
             "--user-agent=Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 Chrome/120.0.0.0",
             "--cache=yes",
             "--demuxer-max-bytes=2MiB",
@@ -225,13 +260,11 @@ class RadioController:
         self._stop_mpv_process_locked()
         cmd = self._base_mpv_args() + [stream_url]
         try:
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            self._log_fh = open(MPV_LOG_PATH, "w", encoding="utf-8", errors="replace")
             self._proc = subprocess.Popen(
                 cmd,
-                stdout=self._log_fh,
-                stderr=subprocess.STDOUT,
-                env=_build_audio_env(),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=self._audio_env_with_sink(),
                 start_new_session=True,
             )
             self._direct_mode = True
@@ -272,13 +305,11 @@ class RadioController:
         ]
 
         try:
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            self._log_fh = open(MPV_LOG_PATH, "w", encoding="utf-8", errors="replace")
             self._proc = subprocess.Popen(
                 cmd,
-                stdout=self._log_fh,
-                stderr=subprocess.STDOUT,
-                env=_build_audio_env(),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=self._audio_env_with_sink(),
                 start_new_session=True,
             )
             # Wait up to 10s for Pi 3 SD-card cold start
@@ -389,7 +420,8 @@ class RadioController:
     def play_test_tone(self) -> Dict[str, Any]:
         """Play a short local chime to verify HDMI / 3.5mm speaker output independently of radio streams."""
         wav = _ensure_test_wav()
-        env = _build_audio_env()
+        env = self._audio_env_with_sink()
+        sink_node = env.get("PULSE_SINK", "")
 
         if shutil.which("wpctl"):
             try:
@@ -399,15 +431,20 @@ class RadioController:
 
         if shutil.which("pw-play"):
             try:
+                pw_cmd = ["pw-play"]
+                if sink_node:
+                    pw_cmd.extend(["--target", sink_node])
+                pw_cmd.append(str(wav))
                 proc = subprocess.run(
-                    ["pw-play", str(wav)],
+                    pw_cmd,
                     env=env,
                     capture_output=True,
                     text=True,
                     timeout=5,
                 )
                 if proc.returncode == 0:
-                    return {"ok": True, "player": "pw-play", "detail": "Bunyi ujian dimainkan melalui PipeWire."}
+                    target_note = f" ({sink_node})" if sink_node else ""
+                    return {"ok": True, "player": "pw-play", "detail": f"Bunyi ujian dimainkan melalui PipeWire{target_note}."}
                 return {"ok": False, "player": "pw-play", "detail": proc.stderr.strip() or f"Kod {proc.returncode}"}
             except Exception as exc:
                 return {"ok": False, "player": "pw-play", "detail": str(exc)}
@@ -420,7 +457,7 @@ class RadioController:
                         "--no-config",
                         "--load-scripts=no",
                         "--no-video",
-                        "--ao=pipewire,pulse,alsa",
+                        "--ao=pulse,pipewire,alsa",
                         "--volume=90",
                         str(wav),
                     ],
@@ -438,17 +475,26 @@ class RadioController:
         return {"ok": False, "player": "none", "detail": "Tiada pw-play atau mpv di mesin ini (gunakan Uji di Browser PC)."}
 
     def get_debug_info(self) -> Dict[str, Any]:
-        env = _build_audio_env()
+        env = self._audio_env_with_sink()
+        mpv_props: Dict[str, Any] = {}
+        if self._mpv_bin and not self._direct_mode and os.path.exists(MPV_SOCKET_PATH):
+            for prop in ("current-ao", "idle-active", "pause", "media-title", "volume", "mute"):
+                res = self._send_ipc(["get_property", prop])
+                if res and "data" in res:
+                    mpv_props[prop] = res["data"]
         return {
             "state": self.get_state(),
             "sinks": list_pipewire_sinks(),
+            "target_sink_node": env.get("PULSE_SINK", ""),
+            "mpv_props": mpv_props,
             "env": {
                 "XDG_RUNTIME_DIR": env.get("XDG_RUNTIME_DIR", ""),
                 "PIPEWIRE_RUNTIME_DIR": env.get("PIPEWIRE_RUNTIME_DIR", ""),
                 "PULSE_SERVER": env.get("PULSE_SERVER", ""),
+                "PULSE_SINK": env.get("PULSE_SINK", ""),
                 "DBUS_SESSION_BUS_ADDRESS": env.get("DBUS_SESSION_BUS_ADDRESS", ""),
             },
-            "mpv_log_tail": _read_mpv_log_tail(25),
+            "mpv_log_tail": _read_mpv_log_tail(30),
         }
 
     def stop(self) -> Dict[str, Any]:

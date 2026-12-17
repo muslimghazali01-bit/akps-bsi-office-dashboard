@@ -581,10 +581,14 @@
     box.textContent = "Memuatkan diagnostik audio Raspberry Pi 3...";
     try {
       const dbg = await api("/api/radio/debug");
+      const propsStr = dbg.mpv_props && Object.keys(dbg.mpv_props).length
+        ? JSON.stringify(dbg.mpv_props)
+        : "Tiada";
       const lines = [
         `Backend: ${dbg.state?.backend} | Mod: ${dbg.state?.audio_mode} (${dbg.state?.mpv_mode || "ipc"}) | mpv hidup: ${dbg.state?.mpv_alive}`,
-        `Ralat: ${dbg.state?.error || "Tiada"}`,
+        `Stesen: ${dbg.state?.station_name || "-"} | Main: ${dbg.state?.is_playing} | Ralat: ${dbg.state?.error || "Tiada"}`,
         `Output PipeWire: ${(dbg.sinks || []).map((s) => `${s.is_default ? "*" : ""}${s.id}. ${s.name} [${s.volume_pct}%]`).join(" | ") || "Tiada dikesan"}`,
+        `Target Sink: ${dbg.target_sink_node || "(lalai sistem)"} | Status mpv: ${propsStr}`,
         `Env: XDG=${dbg.env?.XDG_RUNTIME_DIR || "-"} | PULSE=${dbg.env?.PULSE_SERVER || "-"}`,
         "--- mpv.log ---",
         dbg.mpv_log_tail || "(log kosong)",

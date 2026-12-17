@@ -153,27 +153,43 @@ def _get_sink_node_name(sink_id: int) -> str:
     return ""
 
 
-def set_pipewire_sink(sink_id: int) -> tuple[bool, str]:
+def set_pipewire_sink(sink_id: int, sink_name: str = "") -> tuple[bool, str]:
     """Switch active PipeWire/Pulse default output (HDMI or 3.5mm Jack), unmute at 100%, and sync mpv."""
     env = _build_audio_env()
-    node_name = _get_sink_node_name(sink_id)
+
+    # PipeWire node IDs change across reboots; auto-resolve stale IDs by live sink list + name
+    live_sinks = list_pipewire_sinks()
+    resolved_id = sink_id
+    if live_sinks and not any(s["id"] == sink_id for s in live_sinks):
+        needle = sink_name.lower()
+        match = None
+        if "hdmi" in needle:
+            match = next((s for s in live_sinks if "hdmi" in s["name"].lower()), None)
+        elif "stereo" in needle or "jack" in needle or "analog" in needle or "headphone" in needle:
+            match = next((s for s in live_sinks if "hdmi" not in s["name"].lower()), None)
+        elif needle:
+            match = next((s for s in live_sinks if needle in s["name"].lower()), None)
+        if match:
+            resolved_id = match["id"]
+
+    node_name = _get_sink_node_name(resolved_id)
     errors: List[str] = []
     switched = False
 
     if shutil.which("wpctl"):
         try:
-            r1 = subprocess.run(["wpctl", "set-default", str(sink_id)], env=env, capture_output=True, text=True, timeout=3)
+            r1 = subprocess.run(["wpctl", "set-default", str(resolved_id)], env=env, capture_output=True, text=True, timeout=3)
             if r1.returncode == 0:
                 switched = True
             elif r1.stderr.strip():
                 errors.append(f"wpctl: {r1.stderr.strip()}")
-            subprocess.run(["wpctl", "set-mute", str(sink_id), "0"], env=env, capture_output=True, text=True, timeout=3)
-            subprocess.run(["wpctl", "set-volume", str(sink_id), "1.0"], env=env, capture_output=True, text=True, timeout=3)
+            subprocess.run(["wpctl", "set-mute", str(resolved_id), "0"], env=env, capture_output=True, text=True, timeout=3)
+            subprocess.run(["wpctl", "set-volume", str(resolved_id), "1.0"], env=env, capture_output=True, text=True, timeout=3)
         except Exception as exc:
             errors.append(f"wpctl: {exc}")
 
     if shutil.which("pactl"):
-        target = node_name or str(sink_id)
+        target = node_name or str(resolved_id)
         try:
             r2 = subprocess.run(["pactl", "set-default-sink", target], env=env, capture_output=True, text=True, timeout=3)
             if r2.returncode == 0:
@@ -198,7 +214,7 @@ def set_pipewire_sink(sink_id: int) -> tuple[bool, str]:
 
     if switched:
         time.sleep(0.25)
-        detail = f"Output audio ditukar ({node_name or f'sink {sink_id}'}) & volume 100%."
+        detail = f"Output audio ditukar ({node_name or f'sink {resolved_id}'}) & volume 100%."
         if errors:
             detail += f" Nota: {'; '.join(errors)}"
         return True, detail

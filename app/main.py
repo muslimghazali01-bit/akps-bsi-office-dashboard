@@ -733,6 +733,7 @@ class RadioModePayload(BaseModel):
 
 class AudioOutputPayload(BaseModel):
     sink_id: int
+    sink_name: str = ""
 
 
 @app.post("/api/radio/mute")
@@ -761,7 +762,7 @@ async def api_radio_outputs() -> Dict[str, Any]:
 
 @app.post("/api/radio/output")
 async def api_radio_set_output(payload: AudioOutputPayload) -> Dict[str, Any]:
-    ok, detail = await asyncio.to_thread(set_pipewire_sink, payload.sink_id)
+    ok, detail = await asyncio.to_thread(set_pipewire_sink, payload.sink_id, payload.sink_name)
     if not ok:
         raise HTTPException(status_code=500, detail=f"Gagal menukar output audio PipeWire: {detail}")
     await asyncio.to_thread(radio.restart_if_playing)

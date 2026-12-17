@@ -473,7 +473,7 @@
           : s.name.includes("Stereo")
             ? `Audio Jack 3.5mm (${s.volume_pct}%)`
             : `${s.name} (${s.volume_pct}%)`;
-        return `<button type="button" class="btn btn-sm ${s.is_default ? "btn-primary" : ""}" data-sink-id="${s.id}">${escapeHtml(shortName)}</button>`;
+        return `<button type="button" class="btn btn-sm ${s.is_default ? "btn-primary" : ""}" data-sink-id="${s.id}" data-sink-name="${escapeHtml(s.name)}">${escapeHtml(shortName)}</button>`;
       })
       .join("");
   }
@@ -603,8 +603,9 @@
     const btn = e.target.closest("[data-sink-id]");
     if (!btn) return;
     const sinkId = Number(btn.dataset.sinkId);
+    const sinkName = btn.dataset.sinkName || "";
     try {
-      const res = await api("/api/radio/output", "POST", { sink_id: sinkId });
+      const res = await api("/api/radio/output", "POST", { sink_id: sinkId, sink_name: sinkName });
       renderAudioSinks(res.sinks || []);
       showToast(res.detail || "Output audio Pi 3 ditukar & volume ditetapkan ke 100%.");
     } catch (err) {

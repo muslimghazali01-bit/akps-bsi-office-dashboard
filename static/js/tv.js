@@ -623,6 +623,10 @@
       state.attendance = data.attendance || null;
       state.announcements = data.announcements || [];
 
+      if (data.admin_url && $("footer-admin-link")) {
+        $("footer-admin-link").textContent = `Admin PC: ${data.admin_url}`;
+      }
+
       renderSettings();
       renderPrayer();
       renderCalendar();

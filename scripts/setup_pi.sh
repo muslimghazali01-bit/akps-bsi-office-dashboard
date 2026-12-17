@@ -55,7 +55,7 @@ Environment="XDG_RUNTIME_DIR=/run/user/${USER_UID}"
 Environment="PIPEWIRE_RUNTIME_DIR=/run/user/${USER_UID}"
 Environment="PULSE_SERVER=unix:/run/user/${USER_UID}/pulse/native"
 Environment="DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${USER_UID}/bus"
-ExecStart=${PROJECT_DIR}/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
+ExecStart=${PROJECT_DIR}/.venv/bin/python -m app.main
 Restart=always
 RestartSec=3
 

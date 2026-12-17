@@ -395,8 +395,13 @@ async def get_bootstrap(
     announcements = await asyncio.to_thread(_get_announcements, True)
     stations = await asyncio.to_thread(_get_radio_stations)
 
+    port = os.environ.get("PORT", "8000")
+    lan_ips = _get_lan_ips()
+    admin_url = f"http://{lan_ips[0]}:{port}/admin" if lan_ips else ""
+
     return {
         "server_time": datetime.now(MYT).isoformat(),
+        "admin_url": admin_url,
         "settings": settings,
         "prayer": prayer_today,
         "calendar": cal,
@@ -926,3 +931,35 @@ async def api_system_info() -> Dict[str, Any]:
         "radio_backend": radio.get_state()["backend"],
         "server_time": datetime.now(MYT).isoformat(),
     }
+
+
+def run_dualstack_server() -> None:
+    """Bind both IPv4 (0.0.0.0) and IPv6 (::) so mDNS (.local) works on IPv6-enabled office networks."""
+    import uvicorn
+
+    port = int(os.environ.get("PORT", "8000"))
+    sockets_list: List[socket.socket] = []
+
+    sock4 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock4.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock4.bind(("0.0.0.0", port))
+    sock4.listen(128)
+    sockets_list.append(sock4)
+
+    try:
+        sock6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        sock6.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if hasattr(socket, "IPV6_V6ONLY"):
+            sock6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        sock6.bind(("::", port))
+        sock6.listen(128)
+        sockets_list.append(sock6)
+    except OSError:
+        pass
+
+    config = uvicorn.Config(app, host="0.0.0.0", port=port)
+    uvicorn.Server(config).run(sockets=sockets_list)
+
+
+if __name__ == "__main__":
+    run_dualstack_server()

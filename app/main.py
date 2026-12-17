@@ -33,7 +33,7 @@ from app.database import (
     set_settings_bulk,
 )
 from app.prayer_service import get_monthly_prayer_data, get_today_prayer_summary
-from app.radio_service import radio
+from app.radio_service import list_pipewire_sinks, radio, set_pipewire_sink
 from app.sse import broker
 from app.zones import JAKIM_ZONES
 
@@ -722,11 +722,49 @@ async def api_radio_volume(payload: RadioVolumePayload) -> Dict[str, Any]:
     return state
 
 
+class RadioModePayload(BaseModel):
+    mode: str = Field(..., pattern="^(mpv|tv_browser)$")
+
+
+class AudioOutputPayload(BaseModel):
+    sink_id: int
+
+
 @app.post("/api/radio/mute")
 async def api_radio_mute(payload: RadioMutePayload) -> Dict[str, Any]:
     state = await asyncio.to_thread(radio.set_mute, payload.muted)
     broker.broadcast("radio_updated", state)
     return state
+
+
+@app.post("/api/radio/mode")
+async def api_radio_mode(payload: RadioModePayload) -> Dict[str, Any]:
+    state = await asyncio.to_thread(radio.set_audio_mode, payload.mode)
+    broker.broadcast("radio_updated", state)
+    return state
+
+
+@app.post("/api/radio/test-sound")
+async def api_radio_test_sound() -> Dict[str, Any]:
+    return await asyncio.to_thread(radio.play_test_tone)
+
+
+@app.get("/api/radio/outputs")
+async def api_radio_outputs() -> Dict[str, Any]:
+    return {"sinks": await asyncio.to_thread(list_pipewire_sinks)}
+
+
+@app.post("/api/radio/output")
+async def api_radio_set_output(payload: AudioOutputPayload) -> Dict[str, Any]:
+    ok = await asyncio.to_thread(set_pipewire_sink, payload.sink_id)
+    if not ok:
+        raise HTTPException(status_code=500, detail="Gagal menukar output audio PipeWire.")
+    return {"ok": True, "sinks": await asyncio.to_thread(list_pipewire_sinks)}
+
+
+@app.get("/api/radio/debug")
+async def api_radio_debug() -> Dict[str, Any]:
+    return await asyncio.to_thread(radio.get_debug_info)
 
 
 @app.post("/api/radio/stations")

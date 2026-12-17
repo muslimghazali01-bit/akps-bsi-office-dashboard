@@ -192,6 +192,32 @@
     }
   }
 
+  let _tvAudioUrl = "";
+
+  function syncTvBrowserAudio(r) {
+    const audio = $("tv-browser-audio");
+    if (!audio) return;
+    if (!r || r.audio_mode !== "tv_browser" || !r.is_playing || !r.stream_url) {
+      if (!audio.paused) audio.pause();
+      if (_tvAudioUrl) {
+        audio.removeAttribute("src");
+        audio.load();
+        _tvAudioUrl = "";
+      }
+      return;
+    }
+
+    audio.volume = Math.max(0, Math.min(1, (r.volume ?? 65) / 100));
+    audio.muted = Boolean(r.muted || r.azan_muted);
+    if (_tvAudioUrl !== r.stream_url) {
+      _tvAudioUrl = r.stream_url;
+      audio.src = r.stream_url;
+      audio.play().catch(() => {});
+    } else if (audio.paused) {
+      audio.play().catch(() => {});
+    }
+  }
+
   function renderRadio(r) {
     if (!r) return;
     state.radioState = r;
@@ -205,6 +231,8 @@
         $("radio-station-sub").textContent = "Disenyapkan sementara · Waktu Solat";
       } else if (r.muted) {
         $("radio-station-sub").textContent = `${r.station_frequency || r.station_category} · Senyap`;
+      } else if (r.error) {
+        $("radio-station-sub").textContent = r.error;
       } else {
         $("radio-station-sub").textContent = r.station_frequency
           ? `${r.station_frequency} · Siaran Langsung`
@@ -215,6 +243,7 @@
       $("radio-station-sub").textContent = "Dimatikan · Kawal dari PC Admin";
     }
     $("radio-vol-badge").textContent = r.muted || r.azan_muted ? "MUTE" : `${r.volume ?? 65}%`;
+    syncTvBrowserAudio(r);
   }
 
   function renderPrayer() {
@@ -369,12 +398,9 @@
     const items = att.items || [];
     const listEl = $("staff-list");
     if (items.length === 0) {
-      listEl.classList.remove("is-dense");
       listEl.innerHTML = `<div class="agenda-empty" style="padding:12px">Tiada senarai staf. Tambah staf melalui Panel Admin PC.</div>`;
       return;
     }
-
-    listEl.classList.toggle("is-dense", items.length > 10);
 
     listEl.innerHTML = items
       .map((st) => {

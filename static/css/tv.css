@@ -267,7 +267,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.82fr) minmax(350px, 1fr);
+  grid-template-columns: minmax(0, 1.92fr) minmax(370px, 1fr);
   gap: 14px;
 }
 
@@ -291,7 +291,7 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 16px 18px 14px;
+  padding: 15px 18px 14px;
   gap: 10px;
 }
 
@@ -311,18 +311,18 @@ body {
 }
 
 .cal-month-title {
-  font-size: clamp(19px, 1.65vw, 25px);
+  font-size: clamp(22px, 1.95vw, 30px);
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--text-primary);
 }
 
 .cal-hijri-range {
-  font-size: clamp(12px, 0.95vw, 14px);
+  font-size: clamp(13px, 1.08vw, 16px);
   font-weight: 600;
   color: var(--accent-gold);
   background: var(--accent-gold-soft);
-  padding: 4px 11px;
+  padding: 4px 13px;
   border-radius: var(--radius-pill);
 }
 
@@ -335,8 +335,8 @@ body {
 .cal-legend {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
+  gap: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -347,8 +347,8 @@ body {
 }
 
 .legend-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
@@ -367,7 +367,7 @@ body {
   border: none;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
@@ -389,16 +389,16 @@ body {
 
 .cal-weekday {
   text-align: center;
-  font-size: 11px;
+  font-size: clamp(12px, 0.88vw, 14px);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: 2px 0;
 }
 
 .cal-weekday.is-weekend {
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 
 .cal-grid {
@@ -412,12 +412,12 @@ body {
 
 .cal-cell {
   background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.045);
   border-radius: var(--radius-md);
-  padding: 7px 8px 6px;
+  padding: 7px 7px 6px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-height: 0;
   overflow: hidden;
   transition: background-color 0.15s ease;
@@ -434,7 +434,7 @@ body {
 .cal-cell.is-today {
   background: #1a2433;
   box-shadow: inset 0 1px 0 rgba(59, 158, 255, 0.25);
-  border-color: rgba(59, 158, 255, 0.24);
+  border-color: rgba(59, 158, 255, 0.28);
 }
 
 .cell-top {
@@ -446,11 +446,11 @@ body {
 }
 
 .cell-greg {
-  font-size: clamp(13px, 1.05vw, 15.5px);
-  font-weight: 700;
+  font-size: clamp(16px, 1.3vw, 21px);
+  font-weight: 800;
   color: var(--text-primary);
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -463,9 +463,9 @@ body {
 }
 
 .cell-hijri {
-  font-size: clamp(10px, 0.78vw, 11.5px);
-  font-weight: 600;
-  color: rgba(229, 188, 110, 0.85);
+  font-size: clamp(12px, 0.96vw, 15px);
+  font-weight: 700;
+  color: rgba(229, 188, 110, 0.9);
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -473,14 +473,14 @@ body {
 .cell-hijri.is-first-hijri {
   background: var(--accent-gold-soft);
   color: var(--accent-gold);
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
 }
 
 .cell-events {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-height: 0;
   overflow: hidden;
 }
@@ -488,11 +488,11 @@ body {
 .cal-event-chip {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 2.5px 6px;
-  border-radius: 6px;
+  gap: 4px;
+  padding: 3.5px 5.5px;
+  border-radius: 7px;
   background: var(--cat-bg, var(--accent-blue-soft));
-  font-size: clamp(10px, 0.78vw, 11.5px);
+  font-size: clamp(12px, 0.96vw, 14.5px);
   line-height: 1.25;
   color: var(--text-primary);
   white-space: nowrap;
@@ -503,7 +503,7 @@ body {
 
 .cal-event-bar {
   width: 3px;
-  height: 10px;
+  height: 12px;
   border-radius: 2px;
   background: var(--cat-color, var(--accent-blue));
   flex-shrink: 0;
@@ -512,7 +512,7 @@ body {
 .cal-event-time {
   color: var(--cat-color, var(--accent-blue));
   font-weight: 700;
-  font-size: 0.92em;
+  font-size: 0.84em;
   flex-shrink: 0;
 }
 
@@ -520,12 +520,12 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .cell-more {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--text-secondary);
   padding-left: 4px;
 }
@@ -533,12 +533,12 @@ body {
 /* ---------- Bottom Agenda Strip ---------- */
 .agenda-panel {
   flex-shrink: 0;
-  padding: 12px 18px;
+  padding: 13px 18px;
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 92px;
-  max-height: 108px;
+  min-height: 100px;
+  max-height: 116px;
 }
 
 .agenda-label-col {
@@ -548,11 +548,11 @@ body {
   padding-right: 16px;
   border-right: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  min-width: 138px;
+  min-width: 146px;
 }
 
 .agenda-heading {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -560,7 +560,7 @@ body {
 }
 
 .agenda-count {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -578,7 +578,7 @@ body {
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 8px 12px;
+  padding: 9px 13px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -593,20 +593,20 @@ body {
 }
 
 .agenda-time-tag {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--cat-color, var(--accent-blue));
 }
 
 .agenda-day-tag {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
 .agenda-card-title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -614,7 +614,7 @@ body {
 }
 
 .agenda-card-loc {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -770,17 +770,11 @@ body {
   gap: 7px;
 }
 
-.staff-list.is-dense {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5.5px;
-}
-
 .staff-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: var(--radius-md);
@@ -788,27 +782,17 @@ body {
   min-width: 0;
 }
 
-.staff-list.is-dense .staff-row {
-  padding: 6px 9px;
-  border-radius: 10px;
-  gap: 6px;
-}
-
 .staff-left {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
   flex: 1;
 }
 
-.staff-list.is-dense .staff-left {
-  gap: 7px;
-}
-
 .staff-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--st-color, var(--accent-green));
   flex-shrink: 0;
@@ -821,7 +805,7 @@ body {
 }
 
 .staff-name {
-  font-size: clamp(12.5px, 0.96vw, 14px);
+  font-size: clamp(13px, 1vw, 15px);
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -829,48 +813,33 @@ body {
   text-overflow: ellipsis;
 }
 
-.staff-list.is-dense .staff-name {
-  font-size: clamp(11px, 0.78vw, 12.5px);
-  line-height: 1.2;
-}
-
 .staff-detail {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.staff-list.is-dense .staff-detail {
-  font-size: clamp(9.5px, 0.65vw, 10.5px);
-  line-height: 1.15;
-}
-
 .staff-pill {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--st-color, var(--accent-green));
   background: var(--st-bg, var(--accent-green-soft));
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.staff-list.is-dense .staff-pill {
-  font-size: 10px;
-  padding: 3px 7px;
-}
-
-/* ---------- Right Col 3: Ruang Pengumuman ---------- */
+/* ---------- Right Col 3: Ruang Pengumuman (Larger, Prominent Notice Area) ---------- */
 .notice-panel {
   flex-shrink: 0;
-  padding: 14px 16px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 128px;
+  gap: 10px;
+  min-height: 215px;
 }
 
 .notice-header-right {
@@ -880,9 +849,9 @@ body {
 }
 
 .notice-priority-pill {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 2.5px 9px;
+  padding: 3px 11px;
   border-radius: var(--radius-pill);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -916,25 +885,25 @@ body {
 }
 
 .notice-dot.is-active {
-  width: 16px;
+  width: 18px;
   border-radius: 99px;
   background: var(--text-primary);
 }
 
 .notice-title {
-  font-size: clamp(13.5px, 1vw, 15px);
+  font-size: clamp(16px, 1.3vw, 20px);
   font-weight: 700;
   color: var(--text-primary);
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
 .notice-body {
-  font-size: clamp(11.5px, 0.88vw, 13px);
+  font-size: clamp(13.5px, 1.04vw, 16px);
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: 1.55;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

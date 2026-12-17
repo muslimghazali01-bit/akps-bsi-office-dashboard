@@ -1,26 +1,142 @@
-"""Headless mpv audio controller for Raspberry Pi 3 HDMI / 3.5mm radio streaming."""
+"""Headless mpv audio controller for Raspberry Pi 3 PipeWire / PulseAudio / ALSA radio streaming."""
 
 import json
+import math
 import os
+import re
 import shutil
 import socket
+import struct
 import subprocess
 import threading
 import time
-from typing import Any, Dict, Optional
+import wave
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-from app.database import get_db, get_setting, set_setting
+from app.database import DATA_DIR, get_db, get_setting, set_setting
 
 MPV_SOCKET_PATH = os.environ.get("DASHBOARD_MPV_SOCKET", "/tmp/akps_dashboard_mpv.sock")
-AUDIO_DEVICE = os.environ.get("RADIO_AUDIO_DEVICE", "")  # Optional e.g. alsa/hdmi:CARD=vc4hdmi,DEV=0
+AUDIO_DEVICE = os.environ.get("RADIO_AUDIO_DEVICE", "")  # Optional override
+MPV_LOG_PATH = DATA_DIR / "mpv.log"
+TEST_WAV_PATH = Path("/tmp/akps_test_tone.wav")
+
+
+def _build_audio_env() -> Dict[str, str]:
+    """Ensure subprocesses under systemd can reach the user's live PipeWire / PulseAudio session."""
+    env = os.environ.copy()
+    uid = os.getuid()
+    runtime_dir = env.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
+    env["XDG_RUNTIME_DIR"] = runtime_dir
+    env.setdefault("PIPEWIRE_RUNTIME_DIR", runtime_dir)
+
+    pulse_sock = Path(runtime_dir) / "pulse" / "native"
+    if pulse_sock.exists():
+        env["PULSE_SERVER"] = f"unix:{pulse_sock}"
+
+    dbus_sock = Path(runtime_dir) / "bus"
+    if dbus_sock.exists():
+        env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={dbus_sock}")
+
+    return env
+
+
+def _ensure_test_wav() -> Path:
+    """Generate a pleasant 2-tone chime WAV file offline using Python stdlib (no external deps)."""
+    if TEST_WAV_PATH.exists() and TEST_WAV_PATH.stat().st_size > 1000:
+        return TEST_WAV_PATH
+
+    sample_rate = 44100
+    notes = [(523.25, 0.35), (659.25, 0.45)]  # C5 -> E5 chime
+    frames = bytearray()
+    for freq, dur in notes:
+        total = int(sample_rate * dur)
+        for i in range(total):
+            env_fade = min(1.0, i / 800.0, (total - i) / 2500.0)
+            sample = int(20000 * env_fade * math.sin(2.0 * math.pi * freq * i / sample_rate))
+            frames.extend(struct.pack("<h", sample))
+
+    with wave.open(str(TEST_WAV_PATH), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(bytes(frames))
+    return TEST_WAV_PATH
+
+
+def _parse_wpctl_status(out: str) -> List[Dict[str, Any]]:
+    """Parse Audio Sinks from `wpctl status` text output."""
+    sinks: List[Dict[str, Any]] = []
+    in_audio = False
+    in_sinks = False
+    for line in out.splitlines():
+        if line.strip() == "Audio":
+            in_audio = True
+            continue
+        if in_audio and line and not line[0].isspace():
+            break
+        if in_audio and "Sinks:" in line:
+            in_sinks = True
+            continue
+        if in_sinks:
+            if "Sources:" in line or "Filters:" in line or "Streams:" in line:
+                break
+            m = re.search(r"(\*)?\s*(\d+)\.\s+(.+?)(?:\s+\[vol:\s*([0-9.]+).*?\])?$", line)
+            if m:
+                is_default = bool(m.group(1))
+                sink_id = int(m.group(2))
+                name = m.group(3).strip()
+                vol_pct = int(round(float(m.group(4)) * 100)) if m.group(4) else 100
+                sinks.append(
+                    {
+                        "id": sink_id,
+                        "name": name,
+                        "is_default": is_default,
+                        "volume_pct": vol_pct,
+                    }
+                )
+    return sinks
+
+
+def list_pipewire_sinks() -> List[Dict[str, Any]]:
+    """Parse available PipeWire audio sinks via wpctl status (HDMI vs 3.5mm Audio Jack)."""
+    if not shutil.which("wpctl"):
+        return []
+    try:
+        out = subprocess.check_output(
+            ["wpctl", "status"],
+            env=_build_audio_env(),
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            text=True,
+        )
+    except Exception:
+        return []
+
+    return _parse_wpctl_status(out)
+
+
+def set_pipewire_sink(sink_id: int) -> bool:
+    """Switch active PipeWire default output (e.g. HDMI or 3.5mm Jack) and unmute at 100%."""
+    if not shutil.which("wpctl"):
+        return False
+    env = _build_audio_env()
+    try:
+        subprocess.run(["wpctl", "set-default", str(sink_id)], env=env, check=True, timeout=3)
+        subprocess.run(["wpctl", "set-mute", str(sink_id), "0"], env=env, check=False, timeout=3)
+        subprocess.run(["wpctl", "set-volume", str(sink_id), "1.0"], env=env, check=False, timeout=3)
+        return True
+    except Exception:
+        return False
 
 
 class RadioController:
-    """Manages internet radio playback via headless mpv IPC (ultra-low CPU/RAM on Raspberry Pi 3)."""
+    """Manages internet radio playback via headless mpv IPC or TV Browser audio fallback."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[Any]] = None
+        self._log_fh: Optional[Any] = None
         self._mpv_bin: Optional[str] = shutil.which("mpv")
         self._is_playing: bool = False
         self._station_id: Optional[int] = None
@@ -31,6 +147,7 @@ class RadioController:
         self._volume: int = 65
         self._muted: bool = False
         self._azan_muted: bool = False
+        self._audio_mode: str = "mpv"
         self._error: str = ""
         self._azan_timer: Optional[threading.Timer] = None
 
@@ -40,6 +157,26 @@ class RadioController:
             self._volume = max(0, min(100, v))
         except Exception:
             self._volume = 65
+        mode = get_setting("radio_audio_mode", "mpv")
+        self._audio_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
+
+    def _stop_mpv_process_locked(self) -> None:
+        if self._proc and self._proc.poll() is None:
+            try:
+                self._send_ipc(["quit"])
+                self._proc.wait(timeout=2)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+        self._proc = None
+        if self._log_fh:
+            try:
+                self._log_fh.close()
+            except Exception:
+                pass
+            self._log_fh = None
 
     def _ensure_mpv_running(self) -> bool:
         if not self._mpv_bin:
@@ -48,7 +185,8 @@ class RadioController:
         if self._proc is not None and self._proc.poll() is None and os.path.exists(MPV_SOCKET_PATH):
             return True
 
-        # Clean up stale socket
+        # Clean up stale socket and previous log handle
+        self._stop_mpv_process_locked()
         if os.path.exists(MPV_SOCKET_PATH):
             try:
                 os.unlink(MPV_SOCKET_PATH)
@@ -62,10 +200,11 @@ class RadioController:
             "--idle=yes",
             "--audio-display=no",
             "--ytdl=no",
+            "--ao=pipewire,pulse,alsa",
+            "--user-agent=Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 Chrome/120.0.0.0",
             "--cache=yes",
             "--demuxer-max-bytes=2MiB",
             "--network-timeout=15",
-            "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
             f"--volume={self._volume}",
             f"--input-ipc-server={MPV_SOCKET_PATH}",
         ]
@@ -73,18 +212,24 @@ class RadioController:
             cmd.append(f"--audio-device={AUDIO_DEVICE}")
 
         try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            self._log_fh = open(MPV_LOG_PATH, "w", encoding="utf-8", errors="replace")
             self._proc = subprocess.Popen(
                 cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=self._log_fh,
+                stderr=subprocess.STDOUT,
+                env=_build_audio_env(),
                 start_new_session=True,
             )
-            # Wait briefly for IPC socket
-            for _ in range(25):
+            for _ in range(30):
+                if self._proc.poll() is not None:
+                    self._error = f"mpv berhenti sendiri (kod {self._proc.returncode}). Semak log audio."
+                    return False
                 if os.path.exists(MPV_SOCKET_PATH):
                     return True
                 time.sleep(0.1)
-            return os.path.exists(MPV_SOCKET_PATH)
+            self._error = "mpv tidak membuka soket kawalan IPC."
+            return False
         except Exception as exc:
             self._error = f"Gagal melancarkan mpv: {exc}"
             return False
@@ -117,9 +262,27 @@ class RadioController:
                 "volume": self._volume,
                 "muted": self._muted,
                 "azan_muted": self._azan_muted,
+                "audio_mode": self._audio_mode,
                 "backend": "mpv" if self._mpv_bin else "web_preview",
+                "mpv_alive": bool(self._proc is not None and self._proc.poll() is None),
                 "error": self._error,
             }
+
+    def set_audio_mode(self, mode: str) -> Dict[str, Any]:
+        clean_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
+        with self._lock:
+            self._audio_mode = clean_mode
+            if clean_mode == "tv_browser":
+                # Stop mpv so TV browser plays without double audio
+                if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+                    self._send_ipc(["stop"])
+            elif clean_mode == "mpv" and self._is_playing and self._stream_url and self._mpv_bin:
+                if self._ensure_mpv_running():
+                    self._send_ipc(["loadfile", self._stream_url, "replace"])
+                    self._send_ipc(["set_property", "volume", self._volume])
+                    self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
+        set_setting("radio_audio_mode", clean_mode)
+        return self.get_state()
 
     def play_station(self, station_id: int) -> Dict[str, Any]:
         with get_db() as conn:
@@ -139,15 +302,81 @@ class RadioController:
             self._is_playing = True
             self._error = ""
 
-            if self._mpv_bin:
+            if self._audio_mode == "mpv" and self._mpv_bin:
                 if self._ensure_mpv_running():
-                    self._send_ipc(["loadfile", self._stream_url, "replace"])
+                    res = self._send_ipc(["loadfile", self._stream_url, "replace"])
                     self._send_ipc(["set_property", "volume", self._volume])
                     self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
+                    if not res or res.get("error") not in (None, "success"):
+                        self._error = f"Ralat strim mpv: {res}"
                 else:
-                    self._error = "Enjin audio mpv tidak dapat dimulakan."
+                    if not self._error:
+                        self._error = "Enjin audio mpv tidak dapat dimulakan."
 
         return self.get_state()
+
+    def play_test_tone(self) -> Dict[str, Any]:
+        """Play a short local chime to verify HDMI / 3.5mm speaker output independently of radio streams."""
+        wav = _ensure_test_wav()
+        env = _build_audio_env()
+
+        if shutil.which("wpctl"):
+            try:
+                subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"], env=env, check=False, timeout=2)
+            except Exception:
+                pass
+
+        if shutil.which("pw-play"):
+            try:
+                proc = subprocess.run(
+                    ["pw-play", str(wav)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if proc.returncode == 0:
+                    return {"ok": True, "player": "pw-play", "detail": "Bunyi ujian dimainkan melalui PipeWire."}
+                return {"ok": False, "player": "pw-play", "detail": proc.stderr.strip() or f"Kod {proc.returncode}"}
+            except Exception as exc:
+                return {"ok": False, "player": "pw-play", "detail": str(exc)}
+
+        if self._mpv_bin:
+            try:
+                proc = subprocess.run(
+                    [self._mpv_bin, "--no-video", "--ao=pipewire,pulse,alsa", "--volume=90", str(wav)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=6,
+                )
+                if proc.returncode == 0:
+                    return {"ok": True, "player": "mpv", "detail": "Bunyi ujian dimainkan melalui mpv."}
+                return {"ok": False, "player": "mpv", "detail": proc.stderr.strip()[-300:] or f"Kod {proc.returncode}"}
+            except Exception as exc:
+                return {"ok": False, "player": "mpv", "detail": str(exc)}
+
+        return {"ok": False, "player": "none", "detail": "Tiada pw-play atau mpv di mesin ini (gunakan Uji di Browser PC)."}
+
+    def get_debug_info(self) -> Dict[str, Any]:
+        log_tail = ""
+        if MPV_LOG_PATH.exists():
+            try:
+                lines = MPV_LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
+                log_tail = "\n".join(lines[-25:])
+            except Exception:
+                pass
+        env = _build_audio_env()
+        return {
+            "state": self.get_state(),
+            "sinks": list_pipewire_sinks(),
+            "env": {
+                "XDG_RUNTIME_DIR": env.get("XDG_RUNTIME_DIR", ""),
+                "PULSE_SERVER": env.get("PULSE_SERVER", ""),
+                "DBUS_SESSION_BUS_ADDRESS": env.get("DBUS_SESSION_BUS_ADDRESS", ""),
+            },
+            "mpv_log_tail": log_tail,
+        }
 
     def stop(self) -> Dict[str, Any]:
         with self._lock:
@@ -161,7 +390,7 @@ class RadioController:
         vol = max(0, min(100, int(volume)))
         with self._lock:
             self._volume = vol
-            if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                 self._send_ipc(["set_property", "volume", vol])
         set_setting("radio_volume", str(vol))
         return self.get_state()
@@ -169,7 +398,7 @@ class RadioController:
     def set_mute(self, muted: bool) -> Dict[str, Any]:
         with self._lock:
             self._muted = bool(muted)
-            if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                 self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
         return self.get_state()
 
@@ -179,7 +408,7 @@ class RadioController:
             if not self._is_playing:
                 return
             self._azan_muted = True
-            if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                 self._send_ipc(["set_property", "mute", True])
             if self._azan_timer:
                 self._azan_timer.cancel()
@@ -187,7 +416,7 @@ class RadioController:
             def _restore() -> None:
                 with self._lock:
                     self._azan_muted = False
-                    if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+                    if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                         self._send_ipc(["set_property", "mute", self._muted])
                 if on_restore:
                     on_restore()
@@ -200,12 +429,7 @@ class RadioController:
         with self._lock:
             if self._azan_timer:
                 self._azan_timer.cancel()
-            if self._proc and self._proc.poll() is None:
-                try:
-                    self._send_ipc(["quit"])
-                    self._proc.wait(timeout=2)
-                except Exception:
-                    self._proc.kill()
+            self._stop_mpv_process_locked()
             if os.path.exists(MPV_SOCKET_PATH):
                 try:
                     os.unlink(MPV_SOCKET_PATH)

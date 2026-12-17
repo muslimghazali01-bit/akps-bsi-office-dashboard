@@ -36,6 +36,8 @@ pip install --upgrade pip
 pip install -r requirements.txt
 
 echo "[4/6] Menyediakan servis systemd (akps-dashboard.service) supaya auto-mula semasa boot..."
+sudo usermod -aG audio "${CURRENT_USER}" || true
+USER_UID="$(id -u)"
 SERVICE_FILE="/etc/systemd/system/akps-dashboard.service"
 sudo tee "${SERVICE_FILE}" >/dev/null <<EOF
 [Unit]
@@ -49,7 +51,10 @@ User=${CURRENT_USER}
 WorkingDirectory=${PROJECT_DIR}
 Environment="PORT=${PORT}"
 Environment="PYTHONUNBUFFERED=1"
-Environment="XDG_RUNTIME_DIR=/run/user/$(id -u)"
+Environment="XDG_RUNTIME_DIR=/run/user/${USER_UID}"
+Environment="PIPEWIRE_RUNTIME_DIR=/run/user/${USER_UID}"
+Environment="PULSE_SERVER=unix:/run/user/${USER_UID}/pulse/native"
+Environment="DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${USER_UID}/bus"
 ExecStart=${PROJECT_DIR}/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
 Restart=always
 RestartSec=3

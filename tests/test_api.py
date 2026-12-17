@@ -19,6 +19,7 @@ from app.calendar_service import parse_ics_content  # noqa: E402
 from app.database import init_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.prayer_service import calculate_offline_day_prayer, gregorian_to_hijri_fallback  # noqa: E402
+from app.radio_service import _parse_wpctl_status  # noqa: E402
 from datetime import date  # noqa: E402
 
 
@@ -181,6 +182,55 @@ class TestAKPSDashboard(unittest.TestCase):
         status, stop_state = self._req("/api/radio/stop", "POST")
         self.assertEqual(status, 200)
         self.assertFalse(stop_state["is_playing"])
+
+        # Audio engine mode switching (mpv <-> tv_browser)
+        status, mode_browser = self._req("/api/radio/mode", "POST", {"mode": "tv_browser"})
+        self.assertEqual(status, 200)
+        self.assertEqual(mode_browser["audio_mode"], "tv_browser")
+
+        status, mode_mpv = self._req("/api/radio/mode", "POST", {"mode": "mpv"})
+        self.assertEqual(status, 200)
+        self.assertEqual(mode_mpv["audio_mode"], "mpv")
+
+        # Outputs, debug, and test sound endpoints
+        status, outputs = self._req("/api/radio/outputs")
+        self.assertEqual(status, 200)
+        self.assertIsInstance(outputs["sinks"], list)
+
+        status, debug = self._req("/api/radio/debug")
+        self.assertEqual(status, 200)
+        self.assertIn("state", debug)
+        self.assertIn("sinks", debug)
+        self.assertIn("env", debug)
+        self.assertIn("mpv_log_tail", debug)
+
+        status, tone = self._req("/api/radio/test-sound", "POST")
+        self.assertEqual(status, 200)
+        self.assertIn("ok", tone)
+        self.assertIn("player", tone)
+        self.assertIn("detail", tone)
+
+        # Verify wpctl status parsing against actual Raspberry Pi 3 PipeWire output
+        sample_wpctl = (
+            "Audio\n"
+            " ├─ Devices:\n"
+            " │      48. Built-in Audio                      [alsa]\n"
+            " ├─ Sinks:\n"
+            " │      45. Built-in Audio Digital Stereo (HDMI) [vol: 0.40]\n"
+            " │  *   53. Built-in Audio Stereo               [vol: 0.40]\n"
+            " ├─ Sources:\n"
+            "Video\n"
+            " ├─ Sinks:\n"
+        )
+        parsed_sinks = _parse_wpctl_status(sample_wpctl)
+        self.assertEqual(len(parsed_sinks), 2)
+        self.assertEqual(parsed_sinks[0]["id"], 45)
+        self.assertIn("HDMI", parsed_sinks[0]["name"])
+        self.assertFalse(parsed_sinks[0]["is_default"])
+        self.assertEqual(parsed_sinks[0]["volume_pct"], 40)
+        self.assertEqual(parsed_sinks[1]["id"], 53)
+        self.assertEqual(parsed_sinks[1]["name"], "Built-in Audio Stereo")
+        self.assertTrue(parsed_sinks[1]["is_default"])
 
     def test_ical_parser_and_offline_prayer(self) -> None:
         sample_ics = (

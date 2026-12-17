@@ -214,14 +214,47 @@
           </div>
         </div>
 
-        <!-- Optional Browser Audio Preview (for testing on PC without Pi 3 mpv) -->
-        <div class="card" style="padding:14px 18px;">
-          <div class="card-head" style="margin-bottom:0;">
+        <!-- Kawalan Output Audio TV (HDMI / Audio Jack) & Enjin Audio -->
+        <div class="card" style="padding:16px 18px;">
+          <div class="card-head" style="margin-bottom:12px;">
             <div>
-              <div class="toggle-info-title">Uji Bunyi di Browser PC (Opsyenal)</div>
-              <div id="radio-backend-note" class="toggle-info-sub">Audio utama dimainkan melalui HDMI TV pada Raspberry Pi 3.</div>
+              <h2 class="card-title">Output &amp; Enjin Audio TV (Raspberry Pi 3)</h2>
+              <div id="radio-backend-note" class="card-sub">Audio utama dimainkan melalui HDMI TV atau bicu audio 3.5mm pada Raspberry Pi 3.</div>
             </div>
-            <audio id="pc-preview-audio" controls style="height:34px;max-width:320px;"></audio>
+            <div class="btn-row">
+              <button id="btn-test-tv-sound" class="btn btn-success btn-sm" type="button">Uji Bunyi Speaker TV</button>
+            </div>
+          </div>
+
+          <div class="item-list" style="gap:10px;">
+            <div class="toggle-row" style="flex-wrap:wrap;">
+              <div>
+                <div class="toggle-info-title">Mod Enjin Audio TV</div>
+                <div class="toggle-info-sub">Jika <strong>Enjin Pi (mpv)</strong> tiada bunyi di TV, tukar ke <strong>Browser TV (Chromium)</strong>.</div>
+              </div>
+              <div class="btn-row">
+                <button id="btn-mode-mpv" class="btn btn-sm btn-primary" type="button">Enjin Pi (mpv)</button>
+                <button id="btn-mode-browser" class="btn btn-sm" type="button">Browser TV (Chromium)</button>
+              </div>
+            </div>
+
+            <div class="toggle-row" style="flex-wrap:wrap;">
+              <div>
+                <div class="toggle-info-title">Pilihan Speaker Pi 3 (HDMI / Audio Jack 3.5mm)</div>
+                <div class="toggle-info-sub">Tukar laluan audio Pi 3 terus dari PC tanpa perlu SSH.</div>
+              </div>
+              <div id="audio-sinks-list" class="btn-row">
+                <span class="card-sub">Mengesan output audio...</span>
+              </div>
+            </div>
+
+            <div class="toggle-row" style="flex-wrap:wrap;">
+              <div>
+                <div class="toggle-info-title">Uji Bunyi di Browser PC (Opsyenal)</div>
+                <div class="toggle-info-sub">Untuk dengar strim radio terus pada pembesar suara PC ini.</div>
+              </div>
+              <audio id="pc-preview-audio" controls style="height:34px;max-width:320px;"></audio>
+            </div>
           </div>
         </div>
 

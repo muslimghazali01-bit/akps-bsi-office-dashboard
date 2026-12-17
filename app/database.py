@@ -24,6 +24,7 @@ DEFAULT_SETTINGS: Dict[str, str] = {
     "azan_mute_minutes": "5",
     "notice_rotate_seconds": "10",
     "radio_volume": "65",
+    "radio_audio_mode": "mpv",
     "last_attendance_reset": "",
     "last_ical_sync": "",
 }

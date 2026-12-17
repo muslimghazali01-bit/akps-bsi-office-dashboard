@@ -439,10 +439,52 @@
     $("radio-volume-slider").value = vol;
     $("radio-volume-val").textContent = `${vol}%`;
     $("btn-radio-mute").textContent = r.muted ? "Nyahsenyap (Unmute)" : "Senyap (Mute)";
-    $("radio-backend-note").textContent =
-      r.backend === "mpv"
-        ? "Enjin audio Pi 3 (mpv) aktif — audio keluar terus ke TV HDMI / bicu 3.5mm."
-        : "Mod pelayan pembangunan (mpv tidak dipasang di mesin ini). Gunakan pemain PC di kanan untuk uji strim.";
+
+    const isBrowserMode = r.audio_mode === "tv_browser";
+    $("btn-mode-mpv")?.classList.toggle("btn-primary", !isBrowserMode);
+    $("btn-mode-browser")?.classList.toggle("btn-primary", isBrowserMode);
+
+    if (r.error) {
+      $("radio-backend-note").textContent = `Ralat Audio: ${r.error}`;
+      $("radio-backend-note").style.color = "var(--accent-coral)";
+    } else {
+      $("radio-backend-note").style.color = "";
+      if (isBrowserMode) {
+        $("radio-backend-note").textContent = "Mod Browser TV (Chromium) aktif — bunyi radio dimainkan terus melalui pelayar di TV.";
+      } else if (r.backend === "mpv") {
+        $("radio-backend-note").textContent = "Enjin audio Pi 3 (mpv · PipeWire/ALSA) aktif — audio keluar terus ke TV HDMI / bicu 3.5mm.";
+      } else {
+        $("radio-backend-note").textContent = "Mod pelayan pembangunan (mpv tidak dipasang di mesin ini).";
+      }
+    }
+  }
+
+  function renderAudioSinks(sinks) {
+    const box = $("audio-sinks-list");
+    if (!box) return;
+    if (!sinks || sinks.length === 0) {
+      box.innerHTML = `<span class="card-sub">Tiada output PipeWire dikesan (bukan Pi / tiada wpctl).</span>`;
+      return;
+    }
+    box.innerHTML = sinks
+      .map((s) => {
+        const shortName = s.name.includes("HDMI")
+          ? `HDMI TV (${s.volume_pct}%)`
+          : s.name.includes("Stereo")
+            ? `Audio Jack 3.5mm (${s.volume_pct}%)`
+            : `${s.name} (${s.volume_pct}%)`;
+        return `<button type="button" class="btn btn-sm ${s.is_default ? "btn-primary" : ""}" data-sink-id="${s.id}">${escapeHtml(shortName)}</button>`;
+      })
+      .join("");
+  }
+
+  async function loadAudioSinks() {
+    try {
+      const res = await api("/api/radio/outputs");
+      renderAudioSinks(res.sinks || []);
+    } catch (_) {
+      renderAudioSinks([]);
+    }
   }
 
   function renderRadioStations() {
@@ -495,7 +537,51 @@
     state.stations = res.stations || [];
     renderRadioConsole();
     renderRadioStations();
+    loadAudioSinks();
   }
+
+  $("btn-mode-mpv")?.addEventListener("click", async () => {
+    try {
+      state.radioState = await api("/api/radio/mode", "POST", { mode: "mpv" });
+      renderRadioConsole();
+      showToast("Mod audio ditukar ke Enjin Pi (mpv).");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  $("btn-mode-browser")?.addEventListener("click", async () => {
+    try {
+      state.radioState = await api("/api/radio/mode", "POST", { mode: "tv_browser" });
+      renderRadioConsole();
+      showToast("Mod audio ditukar ke Browser TV (Chromium).");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  $("btn-test-tv-sound")?.addEventListener("click", async () => {
+    try {
+      showToast("Menghantar bunyi ujian ke speaker TV...");
+      const res = await api("/api/radio/test-sound", "POST");
+      showToast(res.ok ? res.detail : `Gagal: ${res.detail}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  $("audio-sinks-list")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-sink-id]");
+    if (!btn) return;
+    const sinkId = Number(btn.dataset.sinkId);
+    try {
+      const res = await api("/api/radio/output", "POST", { sink_id: sinkId });
+      renderAudioSinks(res.sinks || []);
+      showToast("Output audio Pi 3 ditukar & volume ditetapkan ke 100%.");
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
 
   $("radio-cat-filters").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-rcat]");

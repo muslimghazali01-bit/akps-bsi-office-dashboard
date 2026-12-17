@@ -76,6 +76,8 @@ class TestAKPSDashboard(unittest.TestCase):
         self.assertEqual(len(data["prayer"]["times"]), 6)
         self.assertTrue(data["prayer"]["hijri_full"].endswith("H"))
         self.assertGreaterEqual(len(data["calendar"]["cells"]), 35)
+        self.assertEqual(len(data["agenda"]["days"]), 3)
+        self.assertTrue(data["agenda"]["days"][0]["is_today"])
         # Ensure every calendar cell carries Hijri date fields
         for cell in data["calendar"]["cells"]:
             self.assertIn("hijri_day", cell)

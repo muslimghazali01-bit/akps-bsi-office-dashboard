@@ -390,7 +390,7 @@ async def get_bootstrap(
 
     prayer_today = await asyncio.to_thread(get_today_prayer_summary, zone)
     cal = await asyncio.to_thread(get_hybrid_month_calendar, y, m, zone)
-    agenda = await asyncio.to_thread(get_agenda_upcoming, 7)
+    agenda = await asyncio.to_thread(get_agenda_upcoming, 14)
     staff = await asyncio.to_thread(_get_staff_list)
     announcements = await asyncio.to_thread(_get_announcements, True)
     stations = await asyncio.to_thread(_get_radio_stations)
@@ -422,7 +422,7 @@ async def api_get_calendar(
     m = month or today.month
     zone = get_setting("prayer_zone", "JHR02")
     cal = await asyncio.to_thread(get_hybrid_month_calendar, y, m, zone)
-    agenda = await asyncio.to_thread(get_agenda_upcoming, 7)
+    agenda = await asyncio.to_thread(get_agenda_upcoming, 14)
     return {"calendar": cal, "agenda": agenda}
 
 

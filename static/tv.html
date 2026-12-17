@@ -98,17 +98,18 @@
           <div id="cal-grid" class="cal-grid"></div>
         </section>
 
-        <!-- TODAY & UPCOMING AGENDA STRIP -->
-        <section class="panel agenda-panel" aria-label="Agenda Hari Ini">
+        <!-- 3-DAY AGENDA STRIP (WITH AUTO-SCROLL WHEN >1 AGENDA/DAY) -->
+        <section class="panel agenda-panel" aria-label="Agenda 3 Hari">
           <div class="agenda-label-col">
-            <span id="agenda-heading" class="agenda-heading">Agenda Hari Ini</span>
+            <span id="agenda-heading" class="agenda-heading">Agenda 3 Hari</span>
             <span id="agenda-count" class="agenda-count tabular">0 Aktiviti</span>
+            <span id="agenda-sub" class="agenda-sub">Hari Ini · Terdekat</span>
           </div>
           <div id="agenda-list" class="agenda-list"></div>
         </section>
       </div>
 
-      <!-- RIGHT COLUMN: WAKTU SOLAT + KEHADIRAN STAF + PENGUMUMAN -->
+      <!-- RIGHT COLUMN: WAKTU SOLAT + KEHADIRAN STAF (3 ROWS SCROLL) + PENGUMUMAN (EXPANDED) -->
       <aside class="col-right">
         <!-- WAKTU SOLAT JAKIM -->
         <section class="panel prayer-panel" aria-label="Waktu Solat JAKIM">
@@ -164,7 +165,13 @@
             </div>
           </div>
           <div id="notice-title" class="notice-title">Tiada pengumuman aktif buat masa ini.</div>
-          <div id="notice-body" class="notice-body">Tambah atau kemaskini pengumuman unit melalui Panel Admin PC.</div>
+          <div id="notice-body-viewport" class="notice-body-viewport">
+            <div id="notice-body" class="notice-body">Tambah atau kemaskini pengumuman unit melalui Panel Admin PC.</div>
+          </div>
+          <div id="notice-meta" class="notice-meta">
+            <span id="notice-counter">Makluman Rasmi Unit</span>
+            <span id="notice-unit-tag">AKPS BSI</span>
+          </div>
         </section>
       </aside>
     </main>

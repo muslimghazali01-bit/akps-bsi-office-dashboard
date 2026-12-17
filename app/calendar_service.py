@@ -392,11 +392,12 @@ def get_hybrid_month_calendar(year: int, month: int, zone_code: str) -> Dict[str
     }
 
 
-def get_agenda_upcoming(days_ahead: int = 7) -> Dict[str, Any]:
-    """Return today's events and upcoming events for the TV Agenda strip."""
+def get_agenda_upcoming(days_ahead: int = 14) -> Dict[str, Any]:
+    """Return today's events, upcoming events, and 3 grouped day cards for the TV Agenda strip."""
     today = get_today_myt()
     today_iso = today.isoformat()
-    end_iso = (today + timedelta(days=days_ahead)).isoformat()
+    end_date = today + timedelta(days=days_ahead)
+    end_iso = end_date.isoformat()
 
     with get_db() as conn:
         local_rows = conn.execute(
@@ -424,9 +425,54 @@ def get_agenda_upcoming(days_ahead: int = 7) -> Dict[str, Any]:
     merged.sort(key=lambda x: (x["start_date"], x["start_time"] == "", x["start_time"]))
 
     today_items = [e for e in merged if e["start_date"] <= today_iso <= e["end_date"]]
-    upcoming_items = [e for e in merged if e["start_date"] > today_iso][:8]
+    upcoming_items = [e for e in merged if e["start_date"] > today_iso][:12]
+
+    # Expand events onto each date in [today, today + days_ahead]
+    events_by_day: Dict[str, List[Dict[str, Any]]] = {}
+    for ev in merged:
+        s_d = max(today, date.fromisoformat(ev["start_date"]))
+        e_d = min(end_date, date.fromisoformat(ev["end_date"]))
+        cur = s_d
+        while cur <= e_d:
+            events_by_day.setdefault(cur.isoformat(), []).append(ev)
+            cur += timedelta(days=1)
+
+    for iso, evs in events_by_day.items():
+        evs.sort(key=lambda x: (x["start_time"] == "", x["start_time"], x["source"]))
+
+    # Always show 3 days: Today + next 2 upcoming days with events (falling back to Esok & Lusa)
+    selected_dates: List[date] = [today]
+    for offset in range(1, days_ahead + 1):
+        d = today + timedelta(days=offset)
+        if events_by_day.get(d.isoformat()):
+            selected_dates.append(d)
+            if len(selected_dates) == 3:
+                break
+
+    for offset in range(1, 3):
+        if len(selected_dates) >= 3:
+            break
+        d = today + timedelta(days=offset)
+        if d not in selected_dates:
+            selected_dates.append(d)
+
+    selected_dates.sort()
+
+    days_payload: List[Dict[str, Any]] = []
+    for d in selected_dates:
+        iso = d.isoformat()
+        offset = (d - today).days
+        days_payload.append(
+            {
+                "date": iso,
+                "day_offset": offset,
+                "is_today": offset == 0,
+                "events": events_by_day.get(iso, []),
+            }
+        )
 
     return {
         "today": today_items,
         "upcoming": upcoming_items,
+        "days": days_payload,
     }

@@ -8,6 +8,7 @@
   "use strict";
 
   const DAYS_MY = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  const DAYS_SHORT_MY = ["Ahd", "Isn", "Sel", "Rab", "Kha", "Jum", "Sab"];
   const MONTHS_MY = [
     "Januari", "Februari", "Mac", "April", "Mei", "Jun",
     "Julai", "Ogos", "September", "Oktober", "November", "Disember",
@@ -49,9 +50,12 @@
     radioState: null,
     serverOffsetMs: 0,
     lastDayRendered: "",
-    staffScrollPos: 0,
-    staffScrollDir: 1,
-    staffScrollPause: 0,
+    scrollers: {
+      staff: [],
+      agenda: [],
+      calendar: [],
+      notice: [],
+    },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -268,6 +272,34 @@
     updatePrayerCountdown(now.getUTCHours(), now.getUTCMinutes());
   }
 
+  function registerScrollers(group, elements, opts) {
+    const list = [];
+    elements.forEach((el) => {
+      if (!el) return;
+      el.scrollTop = 0;
+      list.push({
+        el,
+        pos: 0,
+        dir: 1,
+        pause: opts.initialPause ?? opts.pauseTop ?? 70,
+        speed: opts.speed ?? 0.6,
+        pauseTop: opts.pauseTop ?? 70,
+        pauseBottom: opts.pauseBottom ?? 60,
+      });
+    });
+    state.scrollers[group] = list;
+  }
+
+  function formatAgendaDayLabel(dayObj) {
+    const shortDate = formatShortDate(dayObj.date);
+    if (dayObj.day_offset === 0) return `Hari Ini · ${shortDate}`;
+    if (dayObj.day_offset === 1) return `Esok · ${shortDate}`;
+    if (dayObj.day_offset === 2) return `Lusa · ${shortDate}`;
+    const dt = new Date(`${dayObj.date}T00:00:00Z`);
+    const shortDay = Number.isNaN(dt.getTime()) ? "" : DAYS_SHORT_MY[dt.getUTCDay()];
+    return shortDay ? `${shortDay} · ${shortDate}` : shortDate;
+  }
+
   function renderCalendar() {
     const cal = state.calendar;
     if (!cal) return;
@@ -276,8 +308,6 @@
 
     $("cal-month-title").textContent = `${MONTHS_MY[cal.month - 1]} ${cal.year}`;
     $("cal-hijri-range").textContent = cal.hijri_header || "";
-
-    const maxChipsPerCell = cal.weeks >= 6 ? 2 : 3;
 
     const cellsHtml = (cal.cells || [])
       .map((cell) => {
@@ -289,10 +319,9 @@
         const isFirstHijri = cell.hijri_day === 1;
         const hijriText = isFirstHijri ? `1 ${cell.hijri_month_short}` : String(cell.hijri_day);
 
-        const visibleEvents = (cell.events || []).slice(0, maxChipsPerCell);
-        const hiddenCount = Math.max(0, (cell.events || []).length - maxChipsPerCell);
-
-        const chipsHtml = visibleEvents
+        // Render all events for this date; cells with overflowing events auto-scroll smoothly
+        const allEvents = cell.events || [];
+        const chipsHtml = allEvents
           .map((ev) => {
             const catCls = `cat-${ev.category || "tugasan"}`;
             const timePart = ev.start_time
@@ -307,8 +336,6 @@
           })
           .join("");
 
-        const moreHtml = hiddenCount > 0 ? `<div class="cell-more">+${hiddenCount} lagi</div>` : "";
-
         return `
           <div class="${classes.join(" ")}" data-date="${cell.date}">
             <div class="cell-top">
@@ -317,13 +344,19 @@
             </div>
             <div class="cell-events">
               ${chipsHtml}
-              ${moreHtml}
             </div>
           </div>`;
       })
       .join("");
 
-    $("cal-grid").innerHTML = cellsHtml;
+    const gridEl = $("cal-grid");
+    gridEl.innerHTML = cellsHtml;
+    registerScrollers("calendar", Array.from(gridEl.querySelectorAll(".cell-events")), {
+      speed: 0.45,
+      initialPause: 85,
+      pauseTop: 85,
+      pauseBottom: 70,
+    });
 
     const syncMeta = cal.last_ical_sync
       ? `Sync Google Calendar: ${cal.last_ical_sync}`
@@ -335,47 +368,71 @@
     const ag = state.agenda;
     if (!ag) return;
     const todayList = ag.today || [];
-    const upcomingList = ag.upcoming || [];
+    const days = Array.isArray(ag.days) ? ag.days.slice(0, 3) : [];
+    const totalCount = days.reduce((acc, d) => acc + (d.events || []).length, 0);
 
-    const hasToday = todayList.length > 0;
-    const displayList = hasToday
-      ? [...todayList, ...upcomingList].slice(0, 3)
-      : upcomingList.slice(0, 3);
+    $("agenda-heading").textContent = "Agenda 3 Hari";
+    $("agenda-count").textContent = `${totalCount} Aktiviti`;
+    if ($("agenda-sub")) {
+      $("agenda-sub").textContent =
+        todayList.length > 0 ? `${todayList.length} Hari Ini` : "Hari Ini · Terdekat";
+    }
 
-    $("agenda-heading").textContent = hasToday ? "Agenda Hari Ini" : "Agenda Akan Datang";
-    $("agenda-count").textContent = hasToday
-      ? `${todayList.length} Hari Ini`
-      : `${upcomingList.length} Terdekat`;
-
-    if (displayList.length === 0) {
-      $("agenda-list").innerHTML = `<div class="agenda-empty">Tiada tugasan dijadualkan dalam 7 hari terdekat. Tambah tugasan di Panel Admin PC.</div>`;
+    const listEl = $("agenda-list");
+    if (days.length === 0) {
+      listEl.innerHTML = `<div class="agenda-empty">Tiada tugasan dijadualkan. Tambah tugasan di Panel Admin PC.</div>`;
+      registerScrollers("agenda", [], {});
       return;
     }
 
-    const todayIso = state.lastDayRendered || "";
-    $("agenda-list").innerHTML = displayList
-      .map((ev) => {
-        const isTodayEv = ev.start_date <= todayIso && todayIso <= ev.end_date;
-        const catCls = `cat-${ev.category || "tugasan"}`;
-        const timeStr = ev.start_time
-          ? ev.end_time
-            ? `${formatTime12(ev.start_time)} – ${formatTime12(ev.end_time)}`
-            : formatTime12(ev.start_time)
-          : "Sepanjang Hari";
-        const dayBadge = isTodayEv ? "Hari Ini" : formatShortDate(ev.start_date);
-        const locStr = ev.location || (ev.source === "google" ? "Google Calendar" : "Pejabat UKK AKPS BSI");
+    listEl.innerHTML = days
+      .map((dayObj) => {
+        const evs = dayObj.events || [];
+        const dayLabel = formatAgendaDayLabel(dayObj);
+        const countBadge =
+          evs.length > 1 ? `<span class="agenda-day-badge tabular">${evs.length} Agenda</span>` : "";
+
+        const itemsHtml =
+          evs.length > 0
+            ? evs
+                .map((ev) => {
+                  const catCls = `cat-${ev.category || "tugasan"}`;
+                  const timeStr = ev.start_time
+                    ? ev.end_time
+                      ? `${formatTime12(ev.start_time)} – ${formatTime12(ev.end_time)}`
+                      : formatTime12(ev.start_time)
+                    : "Sepanjang Hari";
+                  const locStr =
+                    ev.location || (ev.source === "google" ? "Google Calendar" : "Pejabat UKK AKPS BSI");
+                  return `
+                    <div class="agenda-item ${catCls}">
+                      <span class="agenda-time-tag tabular">${escapeHtml(timeStr)}</span>
+                      <div class="agenda-card-title">${escapeHtml(ev.title)}</div>
+                      <div class="agenda-card-loc">${escapeHtml(locStr)}</div>
+                    </div>`;
+                })
+                .join("")
+            : `<div class="agenda-day-empty">Tiada agenda dijadualkan</div>`;
 
         return `
-          <div class="agenda-card ${catCls}">
-            <div class="agenda-card-top">
-              <span class="agenda-time-tag tabular">${escapeHtml(timeStr)}</span>
-              <span class="agenda-day-tag">${escapeHtml(dayBadge)}</span>
+          <div class="agenda-day-card ${dayObj.is_today ? "is-today" : ""}" data-date="${escapeHtml(dayObj.date)}">
+            <div class="agenda-day-head">
+              <span class="agenda-day-title">${escapeHtml(dayLabel)}</span>
+              ${countBadge}
             </div>
-            <div class="agenda-card-title">${escapeHtml(ev.title)}</div>
-            <div class="agenda-card-loc">${escapeHtml(locStr)}</div>
+            <div class="agenda-day-viewport">
+              <div class="agenda-day-list">${itemsHtml}</div>
+            </div>
           </div>`;
       })
       .join("");
+
+    registerScrollers("agenda", Array.from(listEl.querySelectorAll(".agenda-day-viewport")), {
+      speed: 0.55,
+      initialPause: 75,
+      pauseTop: 75,
+      pauseBottom: 65,
+    });
   }
 
   function renderAttendance() {
@@ -399,6 +456,7 @@
     const listEl = $("staff-list");
     if (items.length === 0) {
       listEl.innerHTML = `<div class="agenda-empty" style="padding:12px">Tiada senarai staf. Tambah staf melalui Panel Admin PC.</div>`;
+      registerScrollers("staff", [], {});
       return;
     }
 
@@ -432,19 +490,29 @@
       })
       .join("");
 
-    // Reset auto-scroll position on refresh
-    state.staffScrollPos = 0;
-    $("staff-viewport").scrollTop = 0;
+    // Register 3-row staff viewport for smooth auto-scroll across all staff
+    registerScrollers("staff", [$("staff-viewport")], {
+      speed: 0.75,
+      initialPause: 60,
+      pauseTop: 65,
+      pauseBottom: 60,
+    });
   }
 
   function renderAnnouncementFrame() {
     const list = state.announcements || [];
+    const counterEl = $("notice-counter");
+    const unitTagEl = $("notice-unit-tag");
+
     if (list.length === 0) {
       $("notice-priority").className = "notice-priority-pill prio-biasa";
       $("notice-priority").textContent = "Makluman";
       $("notice-dots").innerHTML = "";
       $("notice-title").textContent = "Tiada pengumuman aktif buat masa ini.";
       $("notice-body").textContent = "Tambah pengumuman unit melalui Panel Admin PC untuk dipaparkan di sini.";
+      if (counterEl) counterEl.textContent = "Makluman Rasmi Unit";
+      if (unitTagEl) unitTagEl.textContent = "AKPS BSI";
+      registerScrollers("notice", [$("notice-body-viewport")], { speed: 0.45, pauseTop: 90, pauseBottom: 75 });
       return;
     }
 
@@ -457,12 +525,31 @@
     $("notice-title").textContent = current.title;
     $("notice-body").textContent = current.body;
 
+    if (counterEl) {
+      counterEl.textContent =
+        list.length > 1
+          ? `Pengumuman ${state.noticeIdx + 1} daripada ${list.length}`
+          : "Makluman Rasmi Unit";
+    }
+    if (unitTagEl) {
+      unitTagEl.textContent = current.expires_at
+        ? `Sah hingga ${formatShortDate(current.expires_at)}`
+        : "UKK · AKPS BSI";
+    }
+
     $("notice-dots").innerHTML =
       list.length > 1
         ? list
             .map((_, idx) => `<span class="notice-dot ${idx === state.noticeIdx ? "is-active" : ""}"></span>`)
             .join("")
         : "";
+
+    registerScrollers("notice", [$("notice-body-viewport")], {
+      speed: 0.45,
+      initialPause: 90,
+      pauseTop: 90,
+      pauseBottom: 75,
+    });
   }
 
   function restartNoticeRotation() {
@@ -477,31 +564,38 @@
     }
   }
 
-  /* ---------- Gentle Auto-Scroll for Large Staff Lists ---------- */
-  function startStaffAutoScroll() {
+  /* ---------- Unified Pi-3-Friendly Auto-Scroll Engine ---------- */
+  function startAutoScrollers() {
     setInterval(() => {
-      const vp = $("staff-viewport");
-      if (!vp) return;
-      const maxScroll = vp.scrollHeight - vp.clientHeight;
-      if (maxScroll <= 6) return;
+      const groups = Object.values(state.scrollers);
+      for (let g = 0; g < groups.length; g += 1) {
+        const list = groups[g];
+        for (let i = 0; i < list.length; i += 1) {
+          const t = list[i];
+          const el = t.el;
+          if (!el || !el.isConnected) continue;
+          const maxScroll = el.scrollHeight - el.clientHeight;
+          if (maxScroll <= 3) continue;
 
-      if (state.staffScrollPause > 0) {
-        state.staffScrollPause -= 1;
-        return;
-      }
+          if (t.pause > 0) {
+            t.pause -= 1;
+            continue;
+          }
 
-      state.staffScrollPos += state.staffScrollDir * 0.6;
-      if (state.staffScrollPos >= maxScroll) {
-        state.staffScrollPos = maxScroll;
-        state.staffScrollDir = -1;
-        state.staffScrollPause = 90; // pause ~4.5s at bottom
-      } else if (state.staffScrollPos <= 0) {
-        state.staffScrollPos = 0;
-        state.staffScrollDir = 1;
-        state.staffScrollPause = 110; // pause ~5.5s at top
+          t.pos += t.dir * t.speed;
+          if (t.pos >= maxScroll) {
+            t.pos = maxScroll;
+            t.dir = -1;
+            t.pause = t.pauseBottom;
+          } else if (t.pos <= 0) {
+            t.pos = 0;
+            t.dir = 1;
+            t.pause = t.pauseTop;
+          }
+          el.scrollTop = t.pos;
+        }
       }
-      vp.scrollTop = state.staffScrollPos;
-    }, 50);
+    }, 45);
   }
 
   /* ---------- Data Fetching ---------- */
@@ -643,7 +737,7 @@
 
   fetchBootstrap();
   connectSSE();
-  startStaffAutoScroll();
+  startAutoScrollers();
   setInterval(tickClock, 1000);
   // Periodic safety refresh every 10 minutes
   setInterval(fetchBootstrap, 10 * 60 * 1000);

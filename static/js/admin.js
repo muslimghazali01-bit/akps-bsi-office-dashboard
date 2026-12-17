@@ -606,7 +606,7 @@
     try {
       const res = await api("/api/radio/output", "POST", { sink_id: sinkId });
       renderAudioSinks(res.sinks || []);
-      showToast("Output audio Pi 3 ditukar & volume ditetapkan ke 100%.");
+      showToast(res.detail || "Output audio Pi 3 ditukar & volume ditetapkan ke 100%.");
     } catch (err) {
       showToast(err.message);
     }

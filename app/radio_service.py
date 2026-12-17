@@ -117,43 +117,93 @@ def list_pipewire_sinks() -> List[Dict[str, Any]]:
 
 
 def _get_sink_node_name(sink_id: int) -> str:
-    """Read PipeWire node.name for a sink id via `wpctl inspect`."""
-    if not shutil.which("wpctl"):
-        return ""
-    try:
-        out = subprocess.check_output(
-            ["wpctl", "inspect", str(sink_id)],
-            env=_build_audio_env(),
-            stderr=subprocess.DEVNULL,
-            timeout=3,
-            text=True,
-        )
-        m = re.search(r'node\.name\s*=\s*"([^"]+)"', out)
-        return m.group(1).strip() if m else ""
-    except Exception:
-        return ""
-
-
-def set_pipewire_sink(sink_id: int) -> bool:
-    """Switch active PipeWire default output (e.g. HDMI or 3.5mm Jack), unmute at 100%, and sync Pulse/mpv."""
-    if not shutil.which("wpctl"):
-        return False
+    """Read PipeWire node.name for a sink id via `wpctl inspect` or `pactl list short sinks`."""
     env = _build_audio_env()
-    try:
-        node_name = _get_sink_node_name(sink_id)
-        subprocess.run(["wpctl", "set-default", str(sink_id)], env=env, check=True, timeout=3)
-        subprocess.run(["wpctl", "set-mute", str(sink_id), "0"], env=env, check=False, timeout=3)
-        subprocess.run(["wpctl", "set-volume", str(sink_id), "1.0"], env=env, check=False, timeout=3)
-        if node_name:
-            set_setting("radio_sink_node", node_name)
-            if shutil.which("pactl"):
-                subprocess.run(["pactl", "set-default-sink", node_name], env=env, check=False, timeout=3)
-                subprocess.run(["pactl", "set-sink-mute", node_name, "0"], env=env, check=False, timeout=3)
-                subprocess.run(["pactl", "set-sink-volume", node_name, "100%"], env=env, check=False, timeout=3)
+    if shutil.which("wpctl"):
+        try:
+            out = subprocess.check_output(
+                ["wpctl", "inspect", str(sink_id)],
+                env=env,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+                text=True,
+            )
+            m = re.search(r'node\.name\s*=\s*"([^"]+)"', out)
+            if m:
+                return m.group(1).strip()
+        except Exception:
+            pass
+
+    if shutil.which("pactl"):
+        try:
+            out = subprocess.check_output(
+                ["pactl", "list", "short", "sinks"],
+                env=env,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+                text=True,
+            )
+            for line in out.splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[0] == str(sink_id):
+                    return parts[1].strip()
+        except Exception:
+            pass
+
+    return ""
+
+
+def set_pipewire_sink(sink_id: int) -> tuple[bool, str]:
+    """Switch active PipeWire/Pulse default output (HDMI or 3.5mm Jack), unmute at 100%, and sync mpv."""
+    env = _build_audio_env()
+    node_name = _get_sink_node_name(sink_id)
+    errors: List[str] = []
+    switched = False
+
+    if shutil.which("wpctl"):
+        try:
+            r1 = subprocess.run(["wpctl", "set-default", str(sink_id)], env=env, capture_output=True, text=True, timeout=3)
+            if r1.returncode == 0:
+                switched = True
+            elif r1.stderr.strip():
+                errors.append(f"wpctl: {r1.stderr.strip()}")
+            subprocess.run(["wpctl", "set-mute", str(sink_id), "0"], env=env, capture_output=True, text=True, timeout=3)
+            subprocess.run(["wpctl", "set-volume", str(sink_id), "1.0"], env=env, capture_output=True, text=True, timeout=3)
+        except Exception as exc:
+            errors.append(f"wpctl: {exc}")
+
+    if shutil.which("pactl"):
+        target = node_name or str(sink_id)
+        try:
+            r2 = subprocess.run(["pactl", "set-default-sink", target], env=env, capture_output=True, text=True, timeout=3)
+            if r2.returncode == 0:
+                switched = True
+            elif r2.stderr.strip():
+                errors.append(f"pactl: {r2.stderr.strip()}")
+            subprocess.run(["pactl", "set-sink-mute", target, "0"], env=env, capture_output=True, text=True, timeout=3)
+            subprocess.run(["pactl", "set-sink-volume", target, "100%"], env=env, capture_output=True, text=True, timeout=3)
+            # Move any currently active playback streams to the selected sink
+            inp = subprocess.run(["pactl", "list", "short", "sink-inputs"], env=env, capture_output=True, text=True, timeout=3)
+            if inp.returncode == 0:
+                for line in inp.stdout.splitlines():
+                    cols = line.split()
+                    if cols and cols[0].isdigit():
+                        subprocess.run(["pactl", "move-sink-input", cols[0], target], env=env, capture_output=True, text=True, timeout=2)
+        except Exception as exc:
+            errors.append(f"pactl: {exc}")
+
+    if node_name:
+        set_setting("radio_sink_node", node_name)
+        switched = True
+
+    if switched:
         time.sleep(0.25)
-        return True
-    except Exception:
-        return False
+        detail = f"Output audio ditukar ({node_name or f'sink {sink_id}'}) & volume 100%."
+        if errors:
+            detail += f" Nota: {'; '.join(errors)}"
+        return True, detail
+
+    return False, "; ".join(errors) if errors else "wpctl/pactl tidak tersedia pada mesin ini."
 
 
 def _read_mpv_log_tail(max_lines: int = 25) -> str:

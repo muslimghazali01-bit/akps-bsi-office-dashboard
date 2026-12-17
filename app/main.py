@@ -759,6 +759,7 @@ async def api_radio_set_output(payload: AudioOutputPayload) -> Dict[str, Any]:
     ok = await asyncio.to_thread(set_pipewire_sink, payload.sink_id)
     if not ok:
         raise HTTPException(status_code=500, detail="Gagal menukar output audio PipeWire.")
+    await asyncio.to_thread(radio.restart_if_playing)
     return {"ok": True, "sinks": await asyncio.to_thread(list_pipewire_sinks)}
 
 

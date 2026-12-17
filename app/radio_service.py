@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from app.database import DATA_DIR, get_db, get_setting, set_setting
 
-MPV_SOCKET_PATH = os.environ.get("DASHBOARD_MPV_SOCKET", "/tmp/akps_dashboard_mpv.sock")
+MPV_SOCKET_PATH = os.environ.get("DASHBOARD_MPV_SOCKET", f"/tmp/akps_mpv_{os.getuid()}.sock")
 AUDIO_DEVICE = os.environ.get("RADIO_AUDIO_DEVICE", "")  # Optional override
 MPV_LOG_PATH = DATA_DIR / "mpv.log"
 TEST_WAV_PATH = Path("/tmp/akps_test_tone.wav")
@@ -130,14 +130,25 @@ def set_pipewire_sink(sink_id: int) -> bool:
         return False
 
 
+def _read_mpv_log_tail(max_lines: int = 25) -> str:
+    if not MPV_LOG_PATH.exists():
+        return ""
+    try:
+        lines = MPV_LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(lines[-max_lines:])
+    except Exception:
+        return ""
+
+
 class RadioController:
-    """Manages internet radio playback via headless mpv IPC or TV Browser audio fallback."""
+    """Manages internet radio playback via headless mpv (IPC + direct fallback) or TV Browser audio."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[Any]] = None
         self._log_fh: Optional[Any] = None
         self._mpv_bin: Optional[str] = shutil.which("mpv")
+        self._direct_mode: bool = False
         self._is_playing: bool = False
         self._station_id: Optional[int] = None
         self._station_name: str = ""
@@ -160,45 +171,17 @@ class RadioController:
         mode = get_setting("radio_audio_mode", "mpv")
         self._audio_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
 
-    def _stop_mpv_process_locked(self) -> None:
-        if self._proc and self._proc.poll() is None:
-            try:
-                self._send_ipc(["quit"])
-                self._proc.wait(timeout=2)
-            except Exception:
-                try:
-                    self._proc.kill()
-                except Exception:
-                    pass
-        self._proc = None
-        if self._log_fh:
-            try:
-                self._log_fh.close()
-            except Exception:
-                pass
-            self._log_fh = None
-
-    def _ensure_mpv_running(self) -> bool:
-        if not self._mpv_bin:
-            return False
-
-        if self._proc is not None and self._proc.poll() is None and os.path.exists(MPV_SOCKET_PATH):
-            return True
-
-        # Clean up stale socket and previous log handle
-        self._stop_mpv_process_locked()
-        if os.path.exists(MPV_SOCKET_PATH):
-            try:
-                os.unlink(MPV_SOCKET_PATH)
-            except OSError:
-                pass
-
+    def _base_mpv_args(self) -> List[str]:
+        assert self._mpv_bin is not None
         cmd = [
             self._mpv_bin,
+            "--no-config",
+            "--load-scripts=no",
+            "--osd-level=0",
             "--no-video",
             "--no-terminal",
-            "--idle=yes",
             "--audio-display=no",
+            "--no-sub",
             "--ytdl=no",
             "--ao=pipewire,pulse,alsa",
             "--user-agent=Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 Chrome/120.0.0.0",
@@ -206,10 +189,87 @@ class RadioController:
             "--demuxer-max-bytes=2MiB",
             "--network-timeout=15",
             f"--volume={self._volume}",
-            f"--input-ipc-server={MPV_SOCKET_PATH}",
         ]
+        if self._muted or self._azan_muted:
+            cmd.append("--mute=yes")
         if AUDIO_DEVICE:
             cmd.append(f"--audio-device={AUDIO_DEVICE}")
+        return cmd
+
+    def _stop_mpv_process_locked(self) -> None:
+        if self._proc and self._proc.poll() is None:
+            try:
+                if not self._direct_mode and os.path.exists(MPV_SOCKET_PATH):
+                    self._send_ipc(["quit"])
+                else:
+                    self._proc.terminate()
+                self._proc.wait(timeout=2)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+        self._proc = None
+        self._direct_mode = False
+        if self._log_fh:
+            try:
+                self._log_fh.close()
+            except Exception:
+                pass
+            self._log_fh = None
+
+    def _start_mpv_direct_locked(self, stream_url: str) -> bool:
+        """Fallback launcher that plays stream_url directly via mpv without needing an IPC socket."""
+        if not self._mpv_bin:
+            return False
+        self._stop_mpv_process_locked()
+        cmd = self._base_mpv_args() + [stream_url]
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            self._log_fh = open(MPV_LOG_PATH, "w", encoding="utf-8", errors="replace")
+            self._proc = subprocess.Popen(
+                cmd,
+                stdout=self._log_fh,
+                stderr=subprocess.STDOUT,
+                env=_build_audio_env(),
+                start_new_session=True,
+            )
+            self._direct_mode = True
+            time.sleep(0.4)
+            if self._proc.poll() is not None:
+                tail = _read_mpv_log_tail(3).replace("\n", " | ")
+                self._error = f"mpv berhenti sendiri (kod {self._proc.returncode}): {tail}"
+                return False
+            self._error = ""
+            return True
+        except Exception as exc:
+            self._error = f"Gagal melancarkan mpv: {exc}"
+            return False
+
+    def _ensure_mpv_ipc_running_locked(self) -> bool:
+        if not self._mpv_bin:
+            return False
+
+        if (
+            not self._direct_mode
+            and self._proc is not None
+            and self._proc.poll() is None
+            and os.path.exists(MPV_SOCKET_PATH)
+        ):
+            return True
+
+        # Clean up stale socket and previous process
+        self._stop_mpv_process_locked()
+        if os.path.exists(MPV_SOCKET_PATH):
+            try:
+                os.unlink(MPV_SOCKET_PATH)
+            except OSError:
+                pass
+
+        cmd = self._base_mpv_args() + [
+            "--idle=yes",
+            f"--input-ipc-server={MPV_SOCKET_PATH}",
+        ]
 
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -221,18 +281,33 @@ class RadioController:
                 env=_build_audio_env(),
                 start_new_session=True,
             )
-            for _ in range(30):
+            # Wait up to 10s for Pi 3 SD-card cold start
+            for _ in range(100):
                 if self._proc.poll() is not None:
-                    self._error = f"mpv berhenti sendiri (kod {self._proc.returncode}). Semak log audio."
+                    tail = _read_mpv_log_tail(3).replace("\n", " | ")
+                    self._error = f"mpv berhenti sendiri (kod {self._proc.returncode}): {tail}"
                     return False
                 if os.path.exists(MPV_SOCKET_PATH):
                     return True
                 time.sleep(0.1)
-            self._error = "mpv tidak membuka soket kawalan IPC."
+            self._error = "mpv lewat membuka soket IPC — beralih ke mod terus."
             return False
         except Exception as exc:
             self._error = f"Gagal melancarkan mpv: {exc}"
             return False
+
+    def _play_current_mpv_locked(self) -> None:
+        if not self._mpv_bin or not self._stream_url:
+            return
+        if self._ensure_mpv_ipc_running_locked():
+            res = self._send_ipc(["loadfile", self._stream_url, "replace"])
+            self._send_ipc(["set_property", "volume", self._volume])
+            self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
+            if res and res.get("error") in (None, "success"):
+                self._error = ""
+                return
+        # Seamless fallback: launch mpv directly on the stream URL (no IPC required)
+        self._start_mpv_direct_locked(self._stream_url)
 
     def _send_ipc(self, command: list[Any]) -> Optional[Dict[str, Any]]:
         if not os.path.exists(MPV_SOCKET_PATH):
@@ -264,6 +339,7 @@ class RadioController:
                 "azan_muted": self._azan_muted,
                 "audio_mode": self._audio_mode,
                 "backend": "mpv" if self._mpv_bin else "web_preview",
+                "mpv_mode": "direct" if self._direct_mode else "ipc",
                 "mpv_alive": bool(self._proc is not None and self._proc.poll() is None),
                 "error": self._error,
             }
@@ -272,17 +348,20 @@ class RadioController:
         clean_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
         with self._lock:
             self._audio_mode = clean_mode
+            self._error = ""
             if clean_mode == "tv_browser":
-                # Stop mpv so TV browser plays without double audio
-                if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
-                    self._send_ipc(["stop"])
+                self._stop_mpv_process_locked()
             elif clean_mode == "mpv" and self._is_playing and self._stream_url and self._mpv_bin:
-                if self._ensure_mpv_running():
-                    self._send_ipc(["loadfile", self._stream_url, "replace"])
-                    self._send_ipc(["set_property", "volume", self._volume])
-                    self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
+                self._play_current_mpv_locked()
         set_setting("radio_audio_mode", clean_mode)
         return self.get_state()
+
+    def restart_if_playing(self) -> None:
+        """Restart active mpv stream after switching HDMI / 3.5mm PipeWire sink."""
+        with self._lock:
+            if self._is_playing and self._audio_mode == "mpv" and self._stream_url and self._mpv_bin:
+                self._stop_mpv_process_locked()
+                self._play_current_mpv_locked()
 
     def play_station(self, station_id: int) -> Dict[str, Any]:
         with get_db() as conn:
@@ -303,15 +382,7 @@ class RadioController:
             self._error = ""
 
             if self._audio_mode == "mpv" and self._mpv_bin:
-                if self._ensure_mpv_running():
-                    res = self._send_ipc(["loadfile", self._stream_url, "replace"])
-                    self._send_ipc(["set_property", "volume", self._volume])
-                    self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
-                    if not res or res.get("error") not in (None, "success"):
-                        self._error = f"Ralat strim mpv: {res}"
-                else:
-                    if not self._error:
-                        self._error = "Enjin audio mpv tidak dapat dimulakan."
+                self._play_current_mpv_locked()
 
         return self.get_state()
 
@@ -344,11 +415,19 @@ class RadioController:
         if self._mpv_bin:
             try:
                 proc = subprocess.run(
-                    [self._mpv_bin, "--no-video", "--ao=pipewire,pulse,alsa", "--volume=90", str(wav)],
+                    [
+                        self._mpv_bin,
+                        "--no-config",
+                        "--load-scripts=no",
+                        "--no-video",
+                        "--ao=pipewire,pulse,alsa",
+                        "--volume=90",
+                        str(wav),
+                    ],
                     env=env,
                     capture_output=True,
                     text=True,
-                    timeout=6,
+                    timeout=8,
                 )
                 if proc.returncode == 0:
                     return {"ok": True, "player": "mpv", "detail": "Bunyi ujian dimainkan melalui mpv."}
@@ -359,30 +438,26 @@ class RadioController:
         return {"ok": False, "player": "none", "detail": "Tiada pw-play atau mpv di mesin ini (gunakan Uji di Browser PC)."}
 
     def get_debug_info(self) -> Dict[str, Any]:
-        log_tail = ""
-        if MPV_LOG_PATH.exists():
-            try:
-                lines = MPV_LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
-                log_tail = "\n".join(lines[-25:])
-            except Exception:
-                pass
         env = _build_audio_env()
         return {
             "state": self.get_state(),
             "sinks": list_pipewire_sinks(),
             "env": {
                 "XDG_RUNTIME_DIR": env.get("XDG_RUNTIME_DIR", ""),
+                "PIPEWIRE_RUNTIME_DIR": env.get("PIPEWIRE_RUNTIME_DIR", ""),
                 "PULSE_SERVER": env.get("PULSE_SERVER", ""),
                 "DBUS_SESSION_BUS_ADDRESS": env.get("DBUS_SESSION_BUS_ADDRESS", ""),
             },
-            "mpv_log_tail": log_tail,
+            "mpv_log_tail": _read_mpv_log_tail(25),
         }
 
     def stop(self) -> Dict[str, Any]:
         with self._lock:
             self._is_playing = False
             self._error = ""
-            if self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
+            if self._direct_mode:
+                self._stop_mpv_process_locked()
+            elif self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                 self._send_ipc(["stop"])
         return self.get_state()
 
@@ -390,16 +465,25 @@ class RadioController:
         vol = max(0, min(100, int(volume)))
         with self._lock:
             self._volume = vol
-            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
-                self._send_ipc(["set_property", "volume", vol])
+            if self._audio_mode == "mpv" and self._mpv_bin:
+                if self._direct_mode and self._is_playing and self._stream_url:
+                    self._start_mpv_direct_locked(self._stream_url)
+                elif os.path.exists(MPV_SOCKET_PATH):
+                    self._send_ipc(["set_property", "volume", vol])
         set_setting("radio_volume", str(vol))
         return self.get_state()
 
     def set_mute(self, muted: bool) -> Dict[str, Any]:
         with self._lock:
             self._muted = bool(muted)
-            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
-                self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
+            if self._audio_mode == "mpv" and self._mpv_bin:
+                if self._direct_mode and self._is_playing and self._stream_url:
+                    if self._muted or self._azan_muted:
+                        self._stop_mpv_process_locked()
+                    else:
+                        self._start_mpv_direct_locked(self._stream_url)
+                elif os.path.exists(MPV_SOCKET_PATH):
+                    self._send_ipc(["set_property", "mute", self._muted or self._azan_muted])
         return self.get_state()
 
     def trigger_azan_mute(self, minutes: int = 5, on_restore=None) -> None:
@@ -408,16 +492,22 @@ class RadioController:
             if not self._is_playing:
                 return
             self._azan_muted = True
-            if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
-                self._send_ipc(["set_property", "mute", True])
+            if self._audio_mode == "mpv" and self._mpv_bin:
+                if self._direct_mode:
+                    self._stop_mpv_process_locked()
+                elif os.path.exists(MPV_SOCKET_PATH):
+                    self._send_ipc(["set_property", "mute", True])
             if self._azan_timer:
                 self._azan_timer.cancel()
 
             def _restore() -> None:
                 with self._lock:
                     self._azan_muted = False
-                    if self._audio_mode == "mpv" and self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
-                        self._send_ipc(["set_property", "mute", self._muted])
+                    if self._audio_mode == "mpv" and self._mpv_bin:
+                        if self._direct_mode and self._is_playing and not self._muted and self._stream_url:
+                            self._start_mpv_direct_locked(self._stream_url)
+                        elif os.path.exists(MPV_SOCKET_PATH):
+                            self._send_ipc(["set_property", "mute", self._muted])
                 if on_restore:
                     on_restore()
 

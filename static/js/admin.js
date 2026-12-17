@@ -570,6 +570,31 @@
     }
   });
 
+  $("btn-audio-debug")?.addEventListener("click", async () => {
+    const box = $("audio-debug-box");
+    if (!box) return;
+    if (box.style.display === "block") {
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "block";
+    box.textContent = "Memuatkan diagnostik audio Raspberry Pi 3...";
+    try {
+      const dbg = await api("/api/radio/debug");
+      const lines = [
+        `Backend: ${dbg.state?.backend} | Mod: ${dbg.state?.audio_mode} (${dbg.state?.mpv_mode || "ipc"}) | mpv hidup: ${dbg.state?.mpv_alive}`,
+        `Ralat: ${dbg.state?.error || "Tiada"}`,
+        `Output PipeWire: ${(dbg.sinks || []).map((s) => `${s.is_default ? "*" : ""}${s.id}. ${s.name} [${s.volume_pct}%]`).join(" | ") || "Tiada dikesan"}`,
+        `Env: XDG=${dbg.env?.XDG_RUNTIME_DIR || "-"} | PULSE=${dbg.env?.PULSE_SERVER || "-"}`,
+        "--- mpv.log ---",
+        dbg.mpv_log_tail || "(log kosong)",
+      ];
+      box.textContent = lines.join("\n");
+    } catch (err) {
+      box.textContent = `Gagal memuatkan log: ${err.message}`;
+    }
+  });
+
   $("audio-sinks-list")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-sink-id]");
     if (!btn) return;

@@ -25,7 +25,8 @@
     mc: { label: "MC", cls: "status-mc" },
     luar: { label: "Tugas Luar", cls: "status-luar" },
     kursus: { label: "Kursus", cls: "status-kursus" },
-    wfh: { label: "BDR / WFH", cls: "status-wfh" },
+    kkp: { label: "KKP", cls: "status-kkp" },
+    time_off: { label: "Time Off", cls: "status-time_off" },
     tidak_hadir: { label: "Tidak Hadir", cls: "status-tidak_hadir" },
   };
 
@@ -197,11 +198,46 @@
   }
 
   let _tvAudioUrl = "";
+  let _tvAudioRetryTimer = null;
+  let _tvAudioListenersBound = false;
+
+  function scheduleTvAudioRetry() {
+    if (_tvAudioRetryTimer) return;
+    _tvAudioRetryTimer = setTimeout(() => {
+      _tvAudioRetryTimer = null;
+      const r = state.radioState;
+      const audio = $("tv-browser-audio");
+      if (!audio || !r || r.audio_mode !== "tv_browser" || !r.is_playing || !r.stream_url) return;
+      _tvAudioUrl = r.stream_url;
+      audio.src = r.stream_url;
+      audio.load();
+      audio.play().catch(() => scheduleTvAudioRetry());
+    }, 4000);
+  }
+
+  function ensureTvAudioListeners(audio) {
+    if (_tvAudioListenersBound || !audio) return;
+    _tvAudioListenersBound = true;
+    ["error", "stalled", "ended"].forEach((evt) => {
+      audio.addEventListener(evt, () => {
+        const r = state.radioState;
+        if (r && r.audio_mode === "tv_browser" && r.is_playing && r.stream_url) {
+          scheduleTvAudioRetry();
+        }
+      });
+    });
+  }
 
   function syncTvBrowserAudio(r) {
     const audio = $("tv-browser-audio");
     if (!audio) return;
+    ensureTvAudioListeners(audio);
+
     if (!r || r.audio_mode !== "tv_browser" || !r.is_playing || !r.stream_url) {
+      if (_tvAudioRetryTimer) {
+        clearTimeout(_tvAudioRetryTimer);
+        _tvAudioRetryTimer = null;
+      }
       if (!audio.paused) audio.pause();
       if (_tvAudioUrl) {
         audio.removeAttribute("src");
@@ -214,11 +250,15 @@
     audio.volume = Math.max(0, Math.min(1, (r.volume ?? 65) / 100));
     audio.muted = Boolean(r.muted || r.azan_muted);
     if (_tvAudioUrl !== r.stream_url) {
+      if (_tvAudioRetryTimer) {
+        clearTimeout(_tvAudioRetryTimer);
+        _tvAudioRetryTimer = null;
+      }
       _tvAudioUrl = r.stream_url;
       audio.src = r.stream_url;
-      audio.play().catch(() => {});
+      audio.play().catch(() => scheduleTvAudioRetry());
     } else if (audio.paused) {
-      audio.play().catch(() => {});
+      audio.play().catch(() => scheduleTvAudioRetry());
     }
   }
 
@@ -443,7 +483,12 @@
     const cuti = counts.cuti || 0;
     const ctr = counts.ctr || 0;
     const mc = counts.mc || 0;
-    const other = (counts.luar || 0) + (counts.kursus || 0) + (counts.wfh || 0) + (counts.tidak_hadir || 0);
+    const other =
+      (counts.luar || 0) +
+      (counts.kursus || 0) +
+      (counts.kkp || 0) +
+      (counts.time_off || 0) +
+      (counts.tidak_hadir || 0);
 
     $("attendance-ratio").textContent = `${hadir} / ${att.total || 0} Hadir`;
     $("stat-hadir").textContent = hadir;
@@ -468,6 +513,8 @@
           detail = st.note;
         } else if (st.status === "ctr") {
           detail = "Cuti Tanpa Rekod";
+        } else if (st.status === "kkp") {
+          detail = "Kebenaran Keluar Pejabat";
         }
         if (st.status !== "hadir" && st.leave_start && st.leave_end && st.leave_end !== st.leave_start) {
           const rng = `${formatShortDate(st.leave_start)} – ${formatShortDate(st.leave_end)}`;

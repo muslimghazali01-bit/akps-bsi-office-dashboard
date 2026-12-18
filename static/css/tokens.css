@@ -103,7 +103,8 @@ body {
 .status-mc { --st-color: var(--accent-coral); --st-bg: var(--accent-coral-soft); }
 .status-luar { --st-color: var(--accent-sky); --st-bg: var(--accent-sky-soft); }
 .status-kursus { --st-color: var(--accent-teal); --st-bg: var(--accent-teal-soft); }
-.status-wfh { --st-color: var(--accent-steel); --st-bg: var(--accent-steel-soft); }
+.status-kkp { --st-color: var(--accent-steel); --st-bg: var(--accent-steel-soft); }
+.status-time_off { --st-color: var(--accent-gold); --st-bg: var(--accent-gold-soft); }
 .status-tidak_hadir { --st-color: var(--accent-coral); --st-bg: rgba(240, 93, 103, 0.12); }
 
 /* Calendar category accents */

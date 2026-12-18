@@ -14,7 +14,8 @@
     { key: "mc", label: "MC", cls: "status-mc" },
     { key: "luar", label: "Tugas Luar", cls: "status-luar" },
     { key: "kursus", label: "Kursus", cls: "status-kursus" },
-    { key: "wfh", label: "BDR / WFH", cls: "status-wfh" },
+    { key: "kkp", label: "Kebenaran Keluar Pejabat (KKP)", cls: "status-kkp" },
+    { key: "time_off", label: "Time Off", cls: "status-time_off" },
     { key: "tidak_hadir", label: "Tidak Hadir", cls: "status-tidak_hadir" },
   ];
 
@@ -279,7 +280,7 @@
             </div>
             <div class="staff-status-pills">${pills}</div>
             <div class="staff-note-bar">
-              <input type="text" class="js-staff-note" placeholder="Catatan ringkas (cth: Lokasi tugas luar / klinik / CTR)" value="${escapeHtml(st.note || "")}" />
+              <input type="text" class="js-staff-note" placeholder="Catatan ringkas (cth: Lokasi tugas luar / KKP / Time Off / klinik)" value="${escapeHtml(st.note || "")}" />
               <input type="date" class="js-staff-start" title="Tarikh mula cuti/tugas" value="${escapeHtml(st.leave_start || "")}" />
               <input type="date" class="js-staff-end" title="Tarikh tamat cuti/tugas" value="${escapeHtml(st.leave_end || "")}" />
               <button class="btn btn-sm btn-primary" type="button" data-save-staff-note="${st.id}">Simpan Nota</button>

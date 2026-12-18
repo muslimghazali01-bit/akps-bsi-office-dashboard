@@ -73,6 +73,9 @@ class TestAKPSDashboard(unittest.TestCase):
         self.assertGreaterEqual(len(data["radio"]["stations"]), 25)
         self.assertEqual(data["attendance"]["total"], 20)
         self.assertIn("ctr", data["attendance"]["counts"])
+        self.assertIn("kkp", data["attendance"]["counts"])
+        self.assertIn("time_off", data["attendance"]["counts"])
+        self.assertNotIn("wfh", data["attendance"]["counts"])
         self.assertEqual(len(data["prayer"]["times"]), 6)
         self.assertTrue(data["prayer"]["hijri_full"].endswith("H"))
         self.assertGreaterEqual(len(data["calendar"]["cells"]), 35)
@@ -139,6 +142,28 @@ class TestAKPSDashboard(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(changed["status"], "ctr")
         self.assertEqual(changed["note"], "Cuti Tanpa Rekod (Urusan Keluarga)")
+
+        status, changed_kkp = self._req(
+            f"/api/staff/{sid}/status",
+            "POST",
+            {"status": "kkp", "note": "Urusan Bank (10:00 - 11:30)", "leave_start": "", "leave_end": ""},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(changed_kkp["status"], "kkp")
+        self.assertEqual(changed_kkp["note"], "Urusan Bank (10:00 - 11:30)")
+
+        status, changed_to = self._req(
+            f"/api/staff/{sid}/status",
+            "POST",
+            {"status": "time_off", "note": "Time Off 2 Jam", "leave_start": "", "leave_end": ""},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(changed_to["status"], "time_off")
+        self.assertEqual(changed_to["note"], "Time Off 2 Jam")
+
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._req(f"/api/staff/{sid}/status", "POST", {"status": "wfh"})
+        self.assertEqual(ctx.exception.code, 400)
 
         status, deleted = self._req(f"/api/staff/{sid}", "DELETE")
         self.assertEqual(status, 200)
@@ -289,6 +314,112 @@ class TestAKPSDashboard(unittest.TestCase):
         status, deleted = self._req("/api/logo", "DELETE")
         self.assertEqual(status, 200)
         self.assertTrue(deleted["deleted"])
+
+    def test_wfh_migration_and_radio_reliability(self) -> None:
+        import asyncio
+        import socket
+        from unittest.mock import patch
+        from app import radio_service
+        from app.database import get_db, get_setting, set_setting
+        from app.sse import SSEBroker
+
+        # 1. Verify legacy 'wfh' rows migrate cleanly to 'kkp' on init_db()
+        with get_db() as conn:
+            cur = conn.execute(
+                "INSERT INTO staff (name, role, status) VALUES (?, ?, ?)",
+                ("En. Legacy WFH", "Pegawai Ujian", "wfh"),
+            )
+            legacy_id = cur.lastrowid
+        init_db()
+        with get_db() as conn:
+            row = conn.execute("SELECT status FROM staff WHERE id = ?", (legacy_id,)).fetchone()
+            self.assertEqual(row["status"], "kkp")
+            conn.execute("DELETE FROM staff WHERE id = ?", (legacy_id,))
+
+        # 2. Verify radio_active_station_id persistence & restore_playback_if_needed()
+        status, rad = self._req("/api/radio/state")
+        self.assertEqual(status, 200)
+        first_id = rad["stations"][0]["id"]
+        self._req("/api/radio/play", "POST", {"station_id": first_id})
+        self.assertEqual(get_setting("radio_active_station_id"), str(first_id))
+
+        fresh_ctrl = radio_service.RadioController()
+        fresh_ctrl._mpv_bin = None  # Avoid launching real mpv in test sandbox
+        self.assertTrue(fresh_ctrl.restore_playback_if_needed())
+        self.assertTrue(fresh_ctrl.get_state()["is_playing"])
+        self.assertEqual(fresh_ctrl.get_state()["station_id"], first_id)
+
+        self._req("/api/radio/stop", "POST")
+        self.assertEqual(get_setting("radio_active_station_id"), "")
+
+        # 3. Verify _send_ipc skips async event lines and returns matching request_id response
+        sock_path = os.path.join(_TMP_DIR, "mock_mpv.sock")
+        if os.path.exists(sock_path):
+            os.unlink(sock_path)
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(sock_path)
+        srv.listen(1)
+
+        def _mock_mpv_server() -> None:
+            conn_sock, _ = srv.accept()
+            with conn_sock:
+                req = json.loads(conn_sock.recv(4096).decode("utf-8").strip())
+                rid = req["request_id"]
+                conn_sock.sendall(
+                    (
+                        json.dumps({"event": "start-file"})
+                        + "\n"
+                        + json.dumps({"request_id": rid, "data": True, "error": "success"})
+                        + "\n"
+                    ).encode("utf-8")
+                )
+
+        t = threading.Thread(target=_mock_mpv_server, daemon=True)
+        t.start()
+        try:
+            with patch.object(radio_service, "MPV_SOCKET_PATH", sock_path):
+                res = fresh_ctrl._send_ipc(["get_property", "idle-active"])
+            self.assertIsNotNone(res)
+            self.assertTrue(res["data"])
+            self.assertEqual(res["error"], "success")
+        finally:
+            t.join(timeout=2)
+            srv.close()
+            if os.path.exists(sock_path):
+                os.unlink(sock_path)
+
+        # 4. Verify watchdog restarts when process died
+        wd_ctrl = radio_service.RadioController()
+        wd_ctrl._mpv_bin = "/usr/bin/mpv"
+        wd_ctrl._is_playing = True
+        wd_ctrl._audio_mode = "mpv"
+        wd_ctrl._stream_url = "https://example.com/live.mp3"
+        wd_ctrl._proc = None
+        with patch.object(wd_ctrl, "_play_current_mpv_locked") as mock_play:
+            self.assertTrue(wd_ctrl.ensure_playback_healthy())
+            mock_play.assert_called_once()
+
+        # 5. Verify SSEBroker.broadcast is thread-safe from background threads
+        local_broker = SSEBroker()
+
+        async def _check_sse_threadsafe() -> str:
+            gen = local_broker.subscribe()
+            handshake = await gen.__anext__()
+            self.assertIn("event: connected", handshake)
+
+            def _bg_emit() -> None:
+                local_broker.broadcast("radio_updated", {"is_playing": True})
+
+            bg = threading.Thread(target=_bg_emit, daemon=True)
+            bg.start()
+            bg.join(timeout=2)
+            msg = await asyncio.wait_for(gen.__anext__(), timeout=2.0)
+            await gen.aclose()
+            return msg
+
+        delivered = asyncio.run(_check_sse_threadsafe())
+        self.assertIn("event: radio_updated", delivered)
+        self.assertIn('"is_playing": true', delivered)
 
 
 if __name__ == "__main__":

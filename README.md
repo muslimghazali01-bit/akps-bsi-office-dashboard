@@ -17,7 +17,7 @@ Direka dengan **tema gelap elegan ala iPhone (iOS) / Google Pixel Dark Mode**, u
   - Menyokong semua zon JAKIM seluruh Malaysia dengan *cache* bulanan SQLite serta kiraan *offline* automatik jika tiada internet.
   - Paparan kiraan detik (*countdown*) waktu solat seterusnya.
 - **Paparan Kehadiran & Pergerakan Staf:**
-  - Status berkod warna: **Hadir**, **Cuti**, **MC**, **Tugas Luar**, **Kursus**, **BDR / WFH**, dan **Tidak Hadir** berserta catatan lokasi/tarikh cuti.
+  - Status berkod warna: **Hadir**, **Cuti**, **CTR**, **MC**, **Tugas Luar**, **Kursus**, **Kebenaran Keluar Pejabat (KKP)**, **Time Off**, dan **Tidak Hadir** berserta catatan lokasi/tarikh cuti.
   - Kemas kini **1 klik** dari PC Admin, sokong julat tarikh cuti/MC dan *auto-reset* pagi.
 - **Ruang Pengumuman (Notice Board):**
   - Paparan memo/makluman pejabat dengan tahap keutamaan (*Makluman*, *Penting*, *Segera*) serta pusingan automatik jika terdapat lebih daripada satu pengumuman aktif.

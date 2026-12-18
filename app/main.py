@@ -55,7 +55,8 @@ VALID_STAFF_STATUSES = {
     "mc",
     "luar",
     "kursus",
-    "wfh",
+    "kkp",
+    "time_off",
     "tidak_hadir",
 }
 
@@ -307,16 +308,21 @@ async def _background_worker() -> None:
                                 on_restore=lambda: broker.broadcast("radio_updated", radio.get_state()),
                             )
                             broker.broadcast("radio_updated", radio.get_state())
+            # 4. Radio playback watchdog (auto-recover mpv if stream/process dropped)
+            restarted = await asyncio.to_thread(radio.ensure_playback_healthy)
+            if restarted:
+                broker.broadcast("radio_updated", radio.get_state())
         except Exception:
             pass
 
-        await asyncio.sleep(30)
+        await asyncio.sleep(20)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
     radio.load_initial_volume()
+    radio.restore_playback_if_needed()
     _perform_daily_attendance_reset(force=False)
     bg_task = asyncio.create_task(_background_worker())
     try:
@@ -801,6 +807,8 @@ async def api_delete_station(station_id: int) -> Dict[str, Any]:
         cur = conn.execute("DELETE FROM radio_stations WHERE id = ?", (station_id,))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Stesen radio tidak dijumpai.")
+    if radio.get_state().get("station_id") == station_id:
+        await asyncio.to_thread(radio.stop)
     broker.broadcast("radio_updated", radio.get_state())
     return {"deleted": True, "id": station_id}
 

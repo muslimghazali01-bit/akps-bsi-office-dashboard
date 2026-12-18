@@ -1,5 +1,6 @@
 """Headless mpv audio controller for Raspberry Pi 3 PipeWire / PulseAudio / ALSA radio streaming."""
 
+import itertools
 import json
 import math
 import os
@@ -253,6 +254,8 @@ class RadioController:
         self._audio_mode: str = "mpv"
         self._error: str = ""
         self._azan_timer: Optional[threading.Timer] = None
+        self._ipc_req_counter = itertools.count(1)
+        self._last_play_ts: float = 0.0
 
     def load_initial_volume(self) -> None:
         try:
@@ -262,6 +265,45 @@ class RadioController:
             self._volume = 65
         mode = get_setting("radio_audio_mode", "mpv")
         self._audio_mode = mode if mode in ("mpv", "tv_browser") else "mpv"
+
+    def restore_playback_if_needed(self) -> bool:
+        """Resume the last playing radio station automatically after a server restart or reboot."""
+        saved_id = get_setting("radio_active_station_id", "").strip()
+        if not saved_id.isdigit():
+            return False
+        try:
+            self.play_station(int(saved_id))
+            return True
+        except ValueError:
+            set_setting("radio_active_station_id", "")
+            return False
+
+    def ensure_playback_healthy(self) -> bool:
+        """Watchdog: auto-recover mpv playback if the process died or the live stream dropped to idle."""
+        with self._lock:
+            if (
+                not self._is_playing
+                or self._audio_mode != "mpv"
+                or not self._mpv_bin
+                or not self._stream_url
+                or self._muted
+                or self._azan_muted
+            ):
+                return False
+
+            # Process exited or missing
+            if self._proc is None or self._proc.poll() is not None:
+                self._play_current_mpv_locked()
+                return True
+
+            # In IPC mode, check if stream hit EOF/network drop and fell back to idle
+            if not self._direct_mode and (time.monotonic() - self._last_play_ts) >= 10.0:
+                res = self._send_ipc(["get_property", "idle-active"])
+                if res is None or res.get("data") is True:
+                    self._play_current_mpv_locked()
+                    return True
+
+            return False
 
     def _audio_env_with_sink(self) -> Dict[str, str]:
         env = _build_audio_env()
@@ -289,6 +331,8 @@ class RadioController:
             "--cache=yes",
             "--demuxer-max-bytes=2MiB",
             "--network-timeout=15",
+            "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
+            "--force-seekable=no",
             f"--volume={self._volume}",
         ]
         if self._muted or self._azan_muted:
@@ -334,6 +378,7 @@ class RadioController:
                 start_new_session=True,
             )
             self._direct_mode = True
+            self._last_play_ts = time.monotonic()
             time.sleep(0.4)
             if self._proc.poll() is not None:
                 tail = _read_mpv_log_tail(3).replace("\n", " | ")
@@ -396,6 +441,7 @@ class RadioController:
     def _play_current_mpv_locked(self) -> None:
         if not self._mpv_bin or not self._stream_url:
             return
+        self._last_play_ts = time.monotonic()
         if self._ensure_mpv_ipc_running_locked():
             res = self._send_ipc(["loadfile", self._stream_url, "replace"])
             self._send_ipc(["set_property", "volume", self._volume])
@@ -409,15 +455,31 @@ class RadioController:
     def _send_ipc(self, command: list[Any]) -> Optional[Dict[str, Any]]:
         if not os.path.exists(MPV_SOCKET_PATH):
             return None
+        req_id = next(self._ipc_req_counter)
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
                 sock.settimeout(2.0)
                 sock.connect(MPV_SOCKET_PATH)
-                payload = (json.dumps({"command": command}) + "\n").encode("utf-8")
+                payload = (json.dumps({"command": command, "request_id": req_id}) + "\n").encode("utf-8")
                 sock.sendall(payload)
-                data = sock.recv(4096).decode("utf-8", errors="ignore").splitlines()
-                if data:
-                    return json.loads(data[0])
+                buf = ""
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk.decode("utf-8", errors="ignore")
+                    while "\n" in buf:
+                        line, buf = buf.split("\n", 1)
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            msg = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(msg, dict) and msg.get("request_id") == req_id:
+                            return msg
         except Exception:
             return None
         return None
@@ -481,6 +543,7 @@ class RadioController:
             if self._audio_mode == "mpv" and self._mpv_bin:
                 self._play_current_mpv_locked()
 
+        set_setting("radio_active_station_id", str(self._station_id))
         return self.get_state()
 
     def play_test_tone(self) -> Dict[str, Any]:
@@ -571,6 +634,7 @@ class RadioController:
                 self._stop_mpv_process_locked()
             elif self._mpv_bin and os.path.exists(MPV_SOCKET_PATH):
                 self._send_ipc(["stop"])
+        set_setting("radio_active_station_id", "")
         return self.get_state()
 
     def set_volume(self, volume: int) -> Dict[str, Any]:

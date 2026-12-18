@@ -25,6 +25,7 @@ DEFAULT_SETTINGS: Dict[str, str] = {
     "notice_rotate_seconds": "10",
     "radio_volume": "65",
     "radio_audio_mode": "mpv",
+    "radio_active_station_id": "",
     "last_attendance_reset": "",
     "last_ical_sync": "",
 }
@@ -301,6 +302,9 @@ def init_db() -> None:
                 conn.execute(
                     "INSERT OR REPLACE INTO settings (key, value) VALUES ('_staff_expanded_20', '1')"
                 )
+
+        # Migrate legacy BDR/WFH status to Kebenaran Keluar Pejabat (KKP)
+        conn.execute("UPDATE staff SET status = 'kkp' WHERE status = 'wfh'")
 
 
 def get_all_settings() -> Dict[str, str]:
